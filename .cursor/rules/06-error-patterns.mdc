@@ -1,0 +1,13 @@
+---
+description: Living catalog of past agent mistakes and prevention rules (self-healing memory)
+alwaysApply: true
+---
+
+# Error Patterns Catalog (Self-Healing Memory)
+
+This file is a **living catalog**, populated only by the self-healing loop described in `05-self-healing.mdc`. Do not pre-fill it with hypothetical entries — only add a row after an actual mistake has occurred and been corrected.
+
+| Date | Area | Symptom | Root cause | Fix | Prevention |
+|------|------|---------|-------------|-----|-------------|
+
+When adding an entry, keep it to one row. If a pattern recurs three or more times, consolidate it into a permanent rule per `05-self-healing.mdc` and consider removing or condensing the superseded rows here.

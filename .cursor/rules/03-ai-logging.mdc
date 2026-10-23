@@ -1,0 +1,48 @@
+---
+description: AI-friendly logging convention for anchored code blocks
+globs: app/**/*.ts,app/**/*.tsx,lib/**/*.ts,db/**/*.ts
+alwaysApply: false
+---
+
+# AI-Friendly Logging for Anchored Code
+
+Anchored blocks (see `02-semantic-code-markup.mdc`) should emit structured, greppable log events tagged with the same anchor id, so behavior can be traced from logs alone.
+
+## Event kinds
+
+- `ENTRY` — entering the anchored block, with its key inputs.
+- `EXIT` — leaving the anchored block, with its result.
+- `BRANCH` — taking a specific code path worth distinguishing.
+- `DECISION` — a meaningful decision was made (e.g., access granted/denied, priority reassigned).
+- `ERROR` — the block is failing / about to throw.
+
+## Format
+
+Use a single structured call so events can be parsed uniformly:
+
+```ts
+log(kind: "ENTRY" | "EXIT" | "BRANCH" | "DECISION" | "ERROR", anchorId: string, data: Record<string, unknown>): void
+```
+
+Example:
+
+```ts
+// [ANCHOR:boardAccessCheck]
+log("ENTRY", "boardAccessCheck", { userId, boardId });
+
+if (!hasAccess) {
+  log("DECISION", "boardAccessCheck", { reason: "not a member" });
+  log("ERROR", "boardAccessCheck", { userId, boardId });
+  throw new ForbiddenError();
+}
+
+log("EXIT", "boardAccessCheck", { userId, boardId, result: true });
+// [/ANCHOR:boardAccessCheck]
+```
+
+## Rules
+
+- Only log inside anchored blocks — do not scatter these structured logs through routine code, or they stop being a useful signal.
+- Never log raw passwords, password hashes, or session tokens, even in `ERROR` events (see `07-security-access-control.mdc`).
+- Prefer logging ids (`userId`, `boardId`, `taskId`) over full objects to avoid leaking unrelated fields.
+- If no `log` helper exists yet in the codebase, create one (e.g. `lib/log.ts`) rather than inlining ad-hoc `console.log` calls with a different shape per call site.
