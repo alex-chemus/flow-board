@@ -11,7 +11,7 @@ export const DELETED_USER_ID = 0;
 
 export const user = pgTable("user", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
-  username: varchar({ length: 20 }).notNull(),
+  username: varchar({ length: 20 }).notNull().unique(),
   password: varchar({ length: 255 }).notNull(),
 });
 

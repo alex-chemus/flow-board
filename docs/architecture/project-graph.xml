@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project-graph>
+  <components>
+    <component id="passwordHashing" type="module" file="lib/password.ts" />
+    <component id="passwordPolicy" type="module" file="lib/password-policy.ts" />
+    <component id="sessionCrypto" type="module" file="lib/session.ts" />
+    <component id="dataAccessLayer" type="module" file="lib/dal.ts" />
+    <component id="structuredLogging" type="module" file="lib/log.ts" />
+    <component id="userAuthActions" type="feature" file="app/actions/auth.ts" />
+    <component id="routeProtection" type="module" file="proxy.ts" />
+    <component id="userTable" type="feature" file="db/schema.ts#user" />
+    <component id="clientAuthValidation" type="module" file="lib/validation/auth.ts" />
+    <component id="registerUI" type="feature" file="app/register/page.tsx" />
+    <component id="loginUI" type="feature" file="app/login/page.tsx" />
+    <component id="authStatusUI" type="feature" file="app/components/auth-status.tsx" />
+  </components>
+
+  <connections>
+    <connection from="userAuthActions" to="passwordHashing" kind="depends-on" />
+    <connection from="userAuthActions" to="passwordPolicy" kind="depends-on" />
+    <connection from="userAuthActions" to="dataAccessLayer" kind="depends-on" />
+    <connection from="userAuthActions" to="userTable" kind="writes-to" />
+    <connection from="userAuthActions" to="userTable" kind="reads-from" />
+    <connection from="dataAccessLayer" to="sessionCrypto" kind="depends-on" />
+    <connection from="dataAccessLayer" to="structuredLogging" kind="depends-on" />
+    <connection from="sessionCrypto" to="structuredLogging" kind="depends-on" />
+    <connection from="registerUI" to="userAuthActions" kind="depends-on" />
+    <connection from="registerUI" to="clientAuthValidation" kind="depends-on" />
+    <connection from="loginUI" to="userAuthActions" kind="depends-on" />
+    <connection from="loginUI" to="clientAuthValidation" kind="depends-on" />
+    <connection from="authStatusUI" to="dataAccessLayer" kind="depends-on" />
+    <connection from="authStatusUI" to="userAuthActions" kind="depends-on" />
+  </connections>
+
+  <decisions>
+    <decision
+      id="d-user-auth-1"
+      date="2026-10-29"
+      summary="Session management uses a stateless, signed JWT in an httpOnly cookie instead of a database-backed session table"
+      rationale="Avoids a new session table/migration and a DB round-trip per request for an MVP; explicitly accepts the non-revocation tradeoff (d-user-auth-4) in exchange for simplicity. See design.md (add-user-auth) Decision 1." />
+    <decision
+      id="d-user-auth-2"
+      date="2026-10-29"
+      summary="jose is used for JWT signing/verification, isolated to lib/session.ts"
+      rationale="Built on Web Crypto, works in both Node and Edge runtimes, and is the session library Next.js's own authentication guide recommends. Verification lives only in lib/session.ts/lib/dal.ts, not in proxy.ts. See design.md (add-user-auth) Decision 2." />
+    <decision
+      id="d-user-auth-3"
+      date="2026-10-29"
+      summary="Two-layer access check: proxy.ts does an optimistic cookie-presence check (UX only); lib/dal.ts#getCurrentUser (sessionCheck anchor) is the sole authoritative, cryptographically-verified security boundary"
+      rationale="proxy.ts (the Next.js 16 rename of middleware.ts) runs on every request including prefetches, so it intentionally avoids crypto/DB work. Every Server Action/page/route touching user- or board-scoped data must independently call the DAL check rather than trust proxy.ts. See design.md (add-user-auth) Decision 3." />
+    <decision
+      id="d-user-auth-4"
+      date="2026-10-29"
+      summary="Logging out or changing a password does not revoke JWTs already issued elsewhere"
+      rationale="No server-side session registry exists to revoke against (see d-user-auth-1); accepted explicitly rather than discovered later as a bug. Mitigation path if needed: shorten token lifetime or add a jti deny-list. See design.md (add-user-auth) Decision 4 and specs/user-auth/spec.md 'Logout does not revoke other copies of the session'." />
+    <decision
+      id="d-user-auth-5"
+      date="2026-10-29"
+      summary="Added a unique constraint on user.username"
+      rationale="Registration requires rejecting duplicate usernames; the database constraint (not just an application-level pre-check) is the authoritative guard against a race between two concurrent registrations for the same username. See design.md (add-user-auth) Decision 6 and .cursor/rules/01-domain-model.mdc." />
+    <decision
+      id="d-user-auth-6"
+      date="2026-11-01"
+      summary="Auth UI is in Russian; zod added as a client-side-only validation dependency mirroring the server-side password policy"
+      rationale="User-requested follow-up. The register/login Server Actions (lib/password-policy.ts) remain the sole authoritative, dependency-free validation boundary; zod (lib/validation/auth.ts) only improves client-side UX and must be kept in sync by hand. See design.md (add-user-auth) Decision 5 (revised) and the new Goal." />
+    <decision
+      id="d-user-auth-7"
+      date="2026-11-01"
+      summary="Registration requires a matching password confirmation field, checked client-side (zod) and re-checked server-side, but never persisted"
+      rationale="User-requested follow-up; UX safety net against typos. See design.md (add-user-auth) Decision 8." />
+    <decision
+      id="d-user-auth-8"
+      date="2026-11-01"
+      summary="Display layer shows username (via a DB lookup keyed by the session's userId) instead of embedding username in the JWT"
+      rationale="Keeps the session payload minimal (d-user-auth-1/d-user-auth-2 intent); a username change would otherwise go stale in already-issued tokens. See design.md (add-user-auth) Decision 9." />
+  </decisions>
+</project-graph>

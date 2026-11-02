@@ -9,7 +9,7 @@ This rule reflects the schema in `db/schema.ts`. If the schema changes, update t
 
 ## Entities
 
-- `user` — `id`, `username`, `password` (hashed via `lib/password.ts`).
+- `user` — `id`, `username` (unique), `password` (hashed via `lib/password.ts`).
 - `board` — a Kanban board. `author` references `user`.
 - `board_x_user` — junction table; **this is the board-sharing mechanism**. A row means "this user has access to this board." Composite PK `(user_id, board)`.
 - `tag` — a label scoped to a `board` (title + color).
