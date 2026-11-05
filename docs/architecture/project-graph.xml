@@ -13,6 +13,7 @@
     <component id="registerUI" type="feature" file="app/register/page.tsx" />
     <component id="loginUI" type="feature" file="app/login/page.tsx" />
     <component id="authStatusUI" type="feature" file="app/components/auth-status.tsx" />
+    <component id="colorTheme" type="feature" file="app/components/theme-select.tsx" />
   </components>
 
   <connections>
@@ -30,6 +31,7 @@
     <connection from="loginUI" to="clientAuthValidation" kind="depends-on" />
     <connection from="authStatusUI" to="dataAccessLayer" kind="depends-on" />
     <connection from="authStatusUI" to="userAuthActions" kind="depends-on" />
+    <connection from="colorTheme" to="authStatusUI" kind="beside" />
   </connections>
 
   <decisions>
@@ -68,6 +70,11 @@
       date="2026-11-01"
       summary="Registration requires a matching password confirmation field, checked client-side (zod) and re-checked server-side, but never persisted"
       rationale="User-requested follow-up; UX safety net against typos. See design.md (add-user-auth) Decision 8." />
+    <decision
+      id="d-color-theme-1"
+      date="2026-11-02"
+      summary="Theme is a per-browser localStorage preference applied as the dark class on html, switched with a shadcn Select to the left of AuthStatus, and not stored on user"
+      rationale="The choice must work before sign-in and must not follow the account across browsers. The shadcn dark variant is already class-based, so one class on the document element drives tokens, utilities, and color-scheme. See design.md (add-theme-switch) Decisions 1, 2, and 3." />
     <decision
       id="d-user-auth-8"
       date="2026-11-01"
