@@ -12,10 +12,10 @@
     <component id="clientAuthValidation" type="module" file="lib/validation/auth.ts" />
     <component id="registerUI" type="feature" file="app/register/page.tsx" />
     <component id="loginUI" type="feature" file="app/login/page.tsx" />
-    <component id="authStatusUI" type="feature" file="app/components/auth-status.tsx" />
-    <component id="colorTheme" type="feature" file="app/components/theme-select.tsx" />
+    <component id="authStatusUI" type="feature" file="components/auth-status.tsx" />
+    <component id="colorTheme" type="feature" file="components/theme-select.tsx" />
     <component id="boardAccess" type="module" file="lib/board-access.ts" />
-    <component id="boardSidebar" type="feature" file="app/components/board-sidebar/index.tsx" />
+    <component id="boardSidebar" type="feature" file="components/board-sidebar/index.tsx" />
     <component id="boardActions" type="feature" file="app/actions/boards.ts" />
     <component id="boardSharing" type="feature" file="db/schema.ts#board_x_user" />
     <component id="boardTable" type="feature" file="db/schema.ts#board" />
@@ -96,6 +96,11 @@
       date="2026-11-01"
       summary="Display layer shows username (via a DB lookup keyed by the session's userId) instead of embedding username in the JWT"
       rationale="Keeps the session payload minimal (d-user-auth-1/d-user-auth-2 intent); a username change would otherwise go stale in already-issued tokens. See design.md (add-user-auth) Decision 9." />
+    <decision
+      id="d-user-auth-9"
+      date="2026-11-11"
+      summary="Client auth forms use react-hook-form plus the existing zod schemas, validating the edited field on change and the whole schema before the server action, while the server action remains the check that can be trusted"
+      rationale="Login and registration need immediate field feedback without a second copy of the password rules. The login and register Server Actions stay the authoritative boundary. See design.md (use-react-hook-form-auth) Decisions 1 and 2." />
     <decision
       id="d-board-sidebar-1"
       date="2026-11-10"

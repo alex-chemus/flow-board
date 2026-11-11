@@ -26,8 +26,8 @@ import {
 import {
   boardLabel,
   onTitleClick,
-} from "@/app/components/board-sidebar/board-title";
-import { WarningDialog } from "@/app/components/board-sidebar/warning-dialog";
+} from "@/components/board-sidebar/board-title";
+import { WarningDialog } from "@/components/board-sidebar/warning-dialog";
 
 type AddMemberForm = {
   username: string;

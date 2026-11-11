@@ -1,44 +1,42 @@
 "use client";
 
-import { useActionState, useState, type FormEvent } from "react";
+import { startTransition, useActionState } from "react";
 import Link from "next/link";
-import { register } from "@/app/actions/auth";
-import { registerFormSchema, type RegisterFormErrors } from "@/lib/validation/auth";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { register as registerAccount } from "@/app/actions/auth";
+import { registerFormSchema } from "@/lib/validation/auth";
 
 export default function RegisterPage() {
-  const [state, formAction, pending] = useActionState(register, undefined);
-  const [clientErrors, setClientErrors] = useState<RegisterFormErrors>({});
+  const [state, formAction, pending] = useActionState(registerAccount, undefined);
+  const {
+    register,
+    handleSubmit,
+    getValues,
+    trigger,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(registerFormSchema),
+    mode: "onChange",
+    defaultValues: { username: "", password: "", confirmPassword: "" },
+  });
 
-  // Client-side mirror of the server-side password policy (lib/password-policy.ts),
-  // for immediate feedback. The Server Action re-validates everything independently —
-  // this only saves a round trip for the common case, it is not the security boundary.
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    const formData = new FormData(event.currentTarget);
-    const result = registerFormSchema.safeParse({
-      username: formData.get("username"),
-      password: formData.get("password"),
-      confirmPassword: formData.get("confirmPassword"),
+  const onSubmit = handleSubmit((values) => {
+    const formData = new FormData();
+    formData.set("username", values.username);
+    formData.set("password", values.password);
+    formData.set("confirmPassword", values.confirmPassword);
+    startTransition(() => {
+      formAction(formData);
     });
-
-    if (!result.success) {
-      event.preventDefault();
-      const fieldErrors = result.error.flatten().fieldErrors;
-      setClientErrors({
-        username: fieldErrors.username?.[0],
-        password: fieldErrors.password?.[0],
-        confirmPassword: fieldErrors.confirmPassword?.[0],
-      });
-      return;
-    }
-
-    setClientErrors({});
-  }
+  });
 
   return (
     <div className="flex flex-1 items-center justify-center p-8">
       <form
         action={formAction}
-        onSubmit={handleSubmit}
+        onSubmit={onSubmit}
+        noValidate
         className="flex w-full max-w-sm flex-col gap-4"
       >
         <h1 className="text-2xl font-semibold">Регистрация</h1>
@@ -47,15 +45,14 @@ export default function RegisterPage() {
           <label htmlFor="username">Имя пользователя</label>
           <input
             id="username"
-            name="username"
             type="text"
             autoComplete="username"
-            required
             maxLength={20}
             className="rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+            {...register("username")}
           />
-          {clientErrors.username && (
-            <p className="text-sm text-red-600">{clientErrors.username}</p>
+          {errors.username?.message && (
+            <p className="text-sm text-red-600">{errors.username.message}</p>
           )}
         </div>
 
@@ -63,17 +60,22 @@ export default function RegisterPage() {
           <label htmlFor="password">Пароль</label>
           <input
             id="password"
-            name="password"
             type="password"
             autoComplete="new-password"
-            required
             className="rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+            {...register("password", {
+              onChange: () => {
+                if (getValues("confirmPassword")) {
+                  void trigger("confirmPassword");
+                }
+              },
+            })}
           />
           <p className="text-xs text-zinc-500">
             Минимум 8 символов, включая одну заглавную букву и одну цифру.
           </p>
-          {clientErrors.password && (
-            <p className="text-sm text-red-600">{clientErrors.password}</p>
+          {errors.password?.message && (
+            <p className="text-sm text-red-600">{errors.password.message}</p>
           )}
         </div>
 
@@ -81,14 +83,13 @@ export default function RegisterPage() {
           <label htmlFor="confirmPassword">Повторите пароль</label>
           <input
             id="confirmPassword"
-            name="confirmPassword"
             type="password"
             autoComplete="new-password"
-            required
             className="rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+            {...register("confirmPassword")}
           />
-          {clientErrors.confirmPassword && (
-            <p className="text-sm text-red-600">{clientErrors.confirmPassword}</p>
+          {errors.confirmPassword?.message && (
+            <p className="text-sm text-red-600">{errors.confirmPassword.message}</p>
           )}
         </div>
 

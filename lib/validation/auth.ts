@@ -36,14 +36,3 @@ export const registerFormSchema = z
     message: "Пароли не совпадают",
     path: ["confirmPassword"],
   });
-
-export type LoginFormErrors = {
-  username?: string;
-  password?: string;
-};
-
-export type RegisterFormErrors = {
-  username?: string;
-  password?: string;
-  confirmPassword?: string;
-};

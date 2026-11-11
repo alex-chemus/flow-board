@@ -11,8 +11,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { boardLabel, onTitleClick } from "@/app/components/board-sidebar/board-title";
-import { WarningDialog } from "@/app/components/board-sidebar/warning-dialog";
+import { boardLabel, onTitleClick } from "@/components/board-sidebar/board-title";
+import { WarningDialog } from "@/components/board-sidebar/warning-dialog";
 
 export function SharedBoardRow({ board }: { board: SharedBoard }) {
   const [leaveOpen, setLeaveOpen] = useState(false);

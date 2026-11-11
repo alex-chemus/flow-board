@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Inter } from "next/font/google";
-import AuthStatus from "@/app/components/auth-status";
-import ThemeSelect from "@/app/components/theme-select";
+import AuthStatus from "@/components/auth-status";
+import ThemeSelect from "@/components/theme-select";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 

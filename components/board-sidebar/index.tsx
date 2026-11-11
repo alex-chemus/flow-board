@@ -2,9 +2,9 @@
 
 import type { OwnedBoard, SharedBoard } from "@/lib/board-access";
 import { Button } from "@/components/ui/button";
-import { BoardSection } from "@/app/components/board-sidebar/board-section";
-import { OwnedBoardRow } from "@/app/components/board-sidebar/owned-board-row";
-import { SharedBoardRow } from "@/app/components/board-sidebar/shared-board-row";
+import { BoardSection } from "@/components/board-sidebar/board-section";
+import { OwnedBoardRow } from "@/components/board-sidebar/owned-board-row";
+import { SharedBoardRow } from "@/components/board-sidebar/shared-board-row";
 
 function onCreateClick() {}
 
