@@ -1,0 +1,179 @@
+# board-access Specification
+
+## Purpose
+
+Lets a signed-in user see the boards they authored and the boards shared with them, and change that access by inviting, removing, leaving, or deleting.
+
+## Requirements
+
+### Requirement: Sidebar on authenticated pages
+The system SHALL show a left sidebar under the header on authenticated app pages and SHALL NOT show that sidebar on the login or register page.
+
+#### Scenario: Signed-in app page
+- **WHEN** an authenticated user opens an app page other than login or register
+- **THEN** a left sidebar is shown under the header
+
+#### Scenario: Login and register stay without the sidebar
+- **WHEN** a visitor opens the login page or the register page
+- **THEN** the sidebar is not shown
+
+### Requirement: Inert create control
+The sidebar SHALL show a «Создать» control above the board lists, and activating it SHALL NOT create a board, change access, or navigate.
+
+#### Scenario: Create does nothing
+- **WHEN** an authenticated user activates «Создать»
+- **THEN** no board is created and the page stays where it is
+
+### Requirement: Inert board title
+Activating a board's title in the sidebar SHALL NOT navigate or change board data.
+
+#### Scenario: Title click does nothing
+- **WHEN** an authenticated user activates a board title in the sidebar
+- **THEN** no navigation occurs and the board is unchanged
+
+### Requirement: Own boards listed first
+The sidebar SHALL list boards the current user authored under the heading «Мои доски», above shared boards, ordered by creation time descending and then by id descending.
+
+#### Scenario: Authored boards appear in the first section
+- **WHEN** an authenticated user has authored one or more boards
+- **THEN** those boards appear under «Мои доски» and nowhere else in the sidebar
+
+#### Scenario: Newest authored board is first
+- **WHEN** the user authored two boards at different times
+- **THEN** the later-created board is listed above the earlier one
+
+### Requirement: Shared boards listed separately
+The sidebar SHALL list, under the heading «Общие», boards the current user is a member of and did not author, in the same order as own boards.
+
+#### Scenario: Shared board appears under Общие
+- **WHEN** another user has shared a board with the current user and the current user is not its author
+- **THEN** that board appears under «Общие»
+
+#### Scenario: Authored board is not duplicated as shared
+- **WHEN** the current user authored a board and also has a membership row for it
+- **THEN** the board appears only under «Мои доски»
+
+### Requirement: Missing board title
+A board with no title SHALL be shown as «Без названия».
+
+#### Scenario: Null title
+- **WHEN** a visible board has no title
+- **THEN** the sidebar shows «Без названия» for that board
+
+### Requirement: Empty section label
+An empty «Мои доски» or «Общие» section SHALL still be shown, with the text «Нет досок».
+
+#### Scenario: No shared boards
+- **WHEN** the current user has no shared boards
+- **THEN** the «Общие» heading is shown with «Нет досок»
+
+### Requirement: Actions on an owned board
+Each owned board SHALL offer «Удалить» and «Управление доступом», and SHALL NOT offer «Покинуть доску».
+
+#### Scenario: Owned board menu
+- **WHEN** the user opens the menu of a board they authored
+- **THEN** «Удалить» and «Управление доступом» are available and «Покинуть доску» is not
+
+### Requirement: Actions on a shared board
+Each shared board SHALL offer «Покинуть доску», and SHALL NOT offer «Удалить» or «Управление доступом».
+
+#### Scenario: Shared board menu
+- **WHEN** the user opens the menu of a board shared with them
+- **THEN** «Покинуть доску» is available and delete and access management are not
+
+### Requirement: Delete board after warning
+«Удалить» SHALL open a warning that the board will disappear for the author and every member, including shares, columns, tasks, and comments. The board SHALL be deleted only after the user confirms. Cancel SHALL leave the board unchanged. Only the author SHALL be able to delete it.
+
+#### Scenario: Confirm delete
+- **WHEN** the author confirms the delete warning
+- **THEN** the board is removed from every user's sidebar, and its shares, columns, tasks, and comments are removed with it
+
+#### Scenario: Cancel delete
+- **WHEN** the author cancels the delete warning
+- **THEN** the board and its contents remain
+
+#### Scenario: Non-author cannot delete
+- **WHEN** a user who is not the author requests deletion of the board
+- **THEN** the board is not deleted
+
+### Requirement: Leave board after warning
+«Покинуть доску» SHALL open a warning that the user will lose access and the board will remain for the author and other members. The user's membership SHALL be removed only after confirmation. Cancel SHALL leave the membership unchanged. The author SHALL NOT be able to leave a board this way.
+
+#### Scenario: Confirm leave
+- **WHEN** a member who is not the author confirms the leave warning
+- **THEN** that user's membership is removed, the board stays in the author's list, and other members keep their access
+
+#### Scenario: Cancel leave
+- **WHEN** the member cancels the leave warning
+- **THEN** the membership remains
+
+#### Scenario: Author cannot leave
+- **WHEN** the author requests to leave the board
+- **THEN** the board and the author's access remain
+
+### Requirement: Access dialog lists members
+«Управление доступом» SHALL be available only to the author and SHALL list the usernames of users who have a membership on that board. The author SHALL NOT appear in that list only because they authored the board.
+
+#### Scenario: Members are listed
+- **WHEN** the author opens «Управление доступом» for a board that has members
+- **THEN** each member's username is shown
+
+#### Scenario: Author is omitted
+- **WHEN** the author opens «Управление доступом» and has no separate membership row
+- **THEN** the author's username is not in the member list
+
+### Requirement: Add member by exact username
+The author SHALL be able to add a member by entering a username and activating «Добавить». The match SHALL be exact after trimming surrounding whitespace and SHALL be case-sensitive. On success the system SHALL create that user's membership, and that user SHALL see the board under «Общие» the next time their sidebar loads.
+
+#### Scenario: Existing user is added
+- **WHEN** the author submits the exact username of an existing user who is not the author and not already a member
+- **THEN** that user gains access and the board appears under «Общие» on their next sidebar load
+
+#### Scenario: Surrounding whitespace is ignored
+- **WHEN** the author submits a username with spaces before or after an otherwise exact match
+- **THEN** the system treats it as that username
+
+#### Scenario: Different case is not a match
+- **WHEN** the author submits a username that differs only by letter case
+- **THEN** no membership is created
+
+### Requirement: Rejected member additions
+The system SHALL refuse to add a member when the username is empty, matches no account, names the author, or names someone who already has access. The sentinel deleted account SHALL be reported the same way as an unknown username. A refusal SHALL NOT create a membership.
+
+#### Scenario: Unknown username
+- **WHEN** the author submits a username that matches no account
+- **THEN** the dialog reports that the user was not found and no membership is created
+
+#### Scenario: Deleted account
+- **WHEN** the author submits the sentinel deleted account's username
+- **THEN** the dialog reports that the user was not found and no membership is created
+
+#### Scenario: Author username
+- **WHEN** the author submits their own username
+- **THEN** no membership is created and the dialog reports that this user is already the author
+
+#### Scenario: Already a member
+- **WHEN** the author submits the username of an existing member
+- **THEN** no additional membership is created and the dialog reports that this user already has access
+
+#### Scenario: Empty username
+- **WHEN** the author submits a blank username
+- **THEN** no membership is created
+
+### Requirement: Remove member keeps board content
+The author SHALL be able to remove a listed member without a further warning. That removal SHALL delete only that member's access. The board, its columns, tasks, comments, and other members SHALL remain.
+
+#### Scenario: Member removed
+- **WHEN** the author removes a member from «Управление доступом»
+- **THEN** that user no longer sees the board in their sidebar on the next load, and the board still exists for the author and remaining members
+
+### Requirement: Authorization is enforced on the server
+The system SHALL enforce authorship and membership on every read or change of a board, not only by hiding controls. An unauthenticated request SHALL NOT change board access. A user SHALL receive only boards they authored or belong to.
+
+#### Scenario: Hidden control is not the only check
+- **WHEN** a member requests an author-only change such as deleting the board or editing its member list
+- **THEN** the board and its memberships stay unchanged
+
+#### Scenario: Sidebar omits inaccessible boards
+- **WHEN** a board exists that the current user neither authored nor belongs to
+- **THEN** that board is absent from both sidebar sections

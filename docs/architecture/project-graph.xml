@@ -14,6 +14,11 @@
     <component id="loginUI" type="feature" file="app/login/page.tsx" />
     <component id="authStatusUI" type="feature" file="app/components/auth-status.tsx" />
     <component id="colorTheme" type="feature" file="app/components/theme-select.tsx" />
+    <component id="boardAccess" type="module" file="lib/board-access.ts" />
+    <component id="boardSidebar" type="feature" file="app/components/board-sidebar/index.tsx" />
+    <component id="boardActions" type="feature" file="app/actions/boards.ts" />
+    <component id="boardSharing" type="feature" file="db/schema.ts#board_x_user" />
+    <component id="boardTable" type="feature" file="db/schema.ts#board" />
   </components>
 
   <connections>
@@ -32,6 +37,17 @@
     <connection from="authStatusUI" to="dataAccessLayer" kind="depends-on" />
     <connection from="authStatusUI" to="userAuthActions" kind="depends-on" />
     <connection from="colorTheme" to="authStatusUI" kind="beside" />
+    <connection from="boardActions" to="boardAccess" kind="depends-on" />
+    <connection from="boardActions" to="dataAccessLayer" kind="depends-on" />
+    <connection from="boardActions" to="structuredLogging" kind="depends-on" />
+    <connection from="boardActions" to="boardSharing" kind="reads-from" />
+    <connection from="boardActions" to="boardSharing" kind="writes-to" />
+    <connection from="boardActions" to="boardTable" kind="reads-from" />
+    <connection from="boardActions" to="boardTable" kind="writes-to" />
+    <connection from="boardAccess" to="boardTable" kind="reads-from" />
+    <connection from="boardAccess" to="boardSharing" kind="reads-from" />
+    <connection from="boardAccess" to="structuredLogging" kind="depends-on" />
+    <connection from="boardSidebar" to="boardActions" kind="depends-on" />
   </connections>
 
   <decisions>
@@ -80,5 +96,10 @@
       date="2026-11-01"
       summary="Display layer shows username (via a DB lookup keyed by the session's userId) instead of embedding username in the JWT"
       rationale="Keeps the session payload minimal (d-user-auth-1/d-user-auth-2 intent); a username change would otherwise go stale in already-issued tokens. See design.md (add-user-auth) Decision 9." />
+    <decision
+      id="d-board-sidebar-1"
+      date="2026-11-10"
+      summary="A sidebar separates boards the user authored from boards shared with them; only the author deletes a board or edits board_x_user; a member may only remove their own share; Создать and title clicks are inert until a later change"
+      rationale="board and board_x_user already model authorship versus membership, and there is no role table. Create and navigation stay empty because board creation and the board page are a later change. See design.md (add-board-sidebar) Decision 6." />
   </decisions>
 </project-graph>
