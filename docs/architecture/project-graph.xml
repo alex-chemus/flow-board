@@ -16,6 +16,7 @@
     <component id="colorTheme" type="feature" file="components/theme-select.tsx" />
     <component id="boardAccess" type="module" file="lib/board-access.ts" />
     <component id="boardSidebar" type="feature" file="components/board-sidebar/index.tsx" />
+    <component id="createBoardDialog" type="feature" file="components/board-sidebar/create-board-dialog.tsx" />
     <component id="boardActions" type="feature" file="app/actions/boards.ts" />
     <component id="boardSharing" type="feature" file="db/schema.ts#board_x_user" />
     <component id="boardTable" type="feature" file="db/schema.ts#board" />
@@ -48,6 +49,7 @@
     <connection from="boardAccess" to="boardSharing" kind="reads-from" />
     <connection from="boardAccess" to="structuredLogging" kind="depends-on" />
     <connection from="boardSidebar" to="boardActions" kind="depends-on" />
+    <connection from="createBoardDialog" to="boardActions" kind="depends-on" />
   </connections>
 
   <decisions>
@@ -106,5 +108,10 @@
       date="2026-11-10"
       summary="A sidebar separates boards the user authored from boards shared with them; only the author deletes a board or edits board_x_user; a member may only remove their own share; Создать and title clicks are inert until a later change"
       rationale="board and board_x_user already model authorship versus membership, and there is no role table. Create and navigation stay empty because board creation and the board page are a later change. See design.md (add-board-sidebar) Decision 6." />
+    <decision
+      id="d-board-creation-1"
+      date="2026-11-13"
+      summary="Initial members are chosen before the board exists and are inserted in the same transaction as the board; a rejected username leaves no board"
+      rationale="The create dialog cannot call shareBoard before the board row exists. Staging usernames and inserting them with the board keeps a failed name from leaving an empty board behind. See design.md (add-board-creation) Decision 4." />
   </decisions>
 </project-graph>

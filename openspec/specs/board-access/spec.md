@@ -17,12 +17,12 @@ The system SHALL show a left sidebar under the header on authenticated app pages
 - **WHEN** a visitor opens the login page or the register page
 - **THEN** the sidebar is not shown
 
-### Requirement: Inert create control
-The sidebar SHALL show a «Создать» control above the board lists, and activating it SHALL NOT create a board, change access, or navigate.
+### Requirement: Create control opens the dialog
+The sidebar SHALL show a «Создать» control above the board lists. Activating it SHALL open the creation dialog and SHALL NOT by itself create a board, change access, or navigate.
 
-#### Scenario: Create does nothing
+#### Scenario: Create opens the dialog
 - **WHEN** an authenticated user activates «Создать»
-- **THEN** no board is created and the page stays where it is
+- **THEN** the creation dialog opens, no board is created, and the page stays where it is
 
 ### Requirement: Inert board title
 Activating a board's title in the sidebar SHALL NOT navigate or change board data.

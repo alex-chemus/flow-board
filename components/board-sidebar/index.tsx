@@ -1,12 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import type { OwnedBoard, SharedBoard } from "@/lib/board-access";
 import { Button } from "@/components/ui/button";
 import { BoardSection } from "@/components/board-sidebar/board-section";
+import { CreateBoardDialog } from "@/components/board-sidebar/create-board-dialog";
 import { OwnedBoardRow } from "@/components/board-sidebar/owned-board-row";
 import { SharedBoardRow } from "@/components/board-sidebar/shared-board-row";
-
-function onCreateClick() {}
 
 export default function BoardSidebar({
   owned,
@@ -15,11 +15,14 @@ export default function BoardSidebar({
   owned: OwnedBoard[];
   shared: SharedBoard[];
 }) {
+  const [createOpen, setCreateOpen] = useState(false);
+
   return (
     <aside className="flex w-64 shrink-0 flex-col gap-4 overflow-y-auto border-r border-zinc-200 p-3 dark:border-zinc-800">
-      <Button type="button" variant="outline" onClick={onCreateClick}>
+      <Button type="button" variant="outline" onClick={() => setCreateOpen(true)}>
         Создать
       </Button>
+      <CreateBoardDialog open={createOpen} onOpenChange={setCreateOpen} />
       <BoardSection heading="Мои доски" empty={owned.length === 0}>
         {owned.map((board) => (
           <OwnedBoardRow key={board.id} board={board} />

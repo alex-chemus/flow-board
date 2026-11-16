@@ -12,16 +12,34 @@ const USERNAME_MAX_LENGTH = 20;
 
 export type BoardActionState = { error: string } | undefined;
 
+type ShareUsernameLookup =
+  | { userId: number; username: string }
+  | { error: string; reason: string };
+
 const NOT_FOUND = "Пользователь не найден";
 const NO_ACCESS = "Нет доступа";
 
 function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === "23505"
-  );
+  return postgresCode(error) === "23505";
+}
+
+function postgresCode(error: unknown): string | undefined {
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+  while (typeof current === "object" && current !== null && !seen.has(current)) {
+    seen.add(current);
+    if ("code" in current && typeof current.code === "string") {
+      return current.code;
+    }
+    current = "cause" in current ? current.cause : undefined;
+  }
+  return undefined;
+}
+
+class MemberMissingError extends Error {
+  constructor() {
+    super("member_missing");
+  }
 }
 
 async function readAuthor(boardId: number): Promise<number | null> {
@@ -83,6 +101,65 @@ export async function deleteBoard(boardId: number): Promise<BoardActionState> {
 }
 // [/ANCHOR:deleteBoard]
 
+// [ANCHOR:lookupShareUsername]
+/**
+ * CONTRACT: lookupShareUsername
+ * PURPOSE: Decide whether a username may be added as a member, without writing.
+ * PRECONDITIONS: Caller is authenticated. Username is untrusted. No board id is required.
+ * POSTCONDITIONS: Trims the username. Returns { userId, username } when the account exists,
+ *          its id is not DELETED_USER_ID, and it is not the caller. Otherwise returns the
+ *          same errors as shareBoard for blank, too long, unknown, deleted, and author,
+ *          and writes nothing.
+ * INVARIANTS: Never creates a user or a membership. Never treats deleted_user as eligible.
+ * SIDE_EFFECTS: None.
+ * FORBIDDEN_CHANGES: Do not insert board_x_user from this lookup. Do not grant access to a board.
+ */
+export async function lookupShareUsername(rawUsername: string): Promise<ShareUsernameLookup> {
+  const session = await requireUser();
+  const userId = session.userId;
+  log("ENTRY", "lookupShareUsername", { userId });
+
+  function rejectLookup(reason: string, error: string): ShareUsernameLookup {
+    log("DECISION", "lookupShareUsername", { userId, result: "rejected", reason });
+    log("ERROR", "lookupShareUsername", { userId, reason });
+    log("EXIT", "lookupShareUsername", { userId, result: "rejected" });
+    return { error, reason };
+  }
+
+  const username = rawUsername.trim();
+  if (!username) {
+    return rejectLookup("blank_username", "Введите имя пользователя");
+  }
+
+  if (username.length > USERNAME_MAX_LENGTH) {
+    return rejectLookup("unknown_user", NOT_FOUND);
+  }
+
+  const matches = await db
+    .select({ id: user.id, username: user.username })
+    .from(user)
+    .where(eq(user.username, username))
+    .limit(1);
+  const target = matches[0];
+
+  if (!target || target.id === DELETED_USER_ID) {
+    return rejectLookup("unknown_user", NOT_FOUND);
+  }
+
+  if (target.id === userId) {
+    return rejectLookup("is_author", "Этот пользователь уже автор доски");
+  }
+
+  log("DECISION", "lookupShareUsername", {
+    userId,
+    targetUserId: target.id,
+    result: "eligible",
+  });
+  log("EXIT", "lookupShareUsername", { userId, targetUserId: target.id, result: "success" });
+  return { userId: target.id, username: target.username };
+}
+// [/ANCHOR:lookupShareUsername]
+
 // [ANCHOR:shareBoard]
 /**
  * CONTRACT: shareBoard
@@ -102,9 +179,15 @@ export async function shareBoard(boardId: number, rawUsername: string): Promise<
   const userId = session.userId;
   log("ENTRY", "shareBoard", { userId, boardId });
 
-  const username = rawUsername.trim();
-  if (!username) {
-    return reject("shareBoard", userId, boardId, "blank_username", "Введите имя пользователя");
+  if (!rawUsername.trim()) {
+    const resolved = await lookupShareUsername(rawUsername);
+    return reject(
+      "shareBoard",
+      userId,
+      boardId,
+      "error" in resolved ? resolved.reason : "blank_username",
+      "error" in resolved ? resolved.error : "Введите имя пользователя",
+    );
   }
 
   const allowed = await boardAccessCheck(userId, boardId);
@@ -117,29 +200,15 @@ export async function shareBoard(boardId: number, rawUsername: string): Promise<
     return reject("shareBoard", userId, boardId, "not_author", NO_ACCESS);
   }
 
-  if (username.length > USERNAME_MAX_LENGTH) {
-    return reject("shareBoard", userId, boardId, "unknown_user", NOT_FOUND);
-  }
-
-  const matches = await db
-    .select({ id: user.id })
-    .from(user)
-    .where(eq(user.username, username))
-    .limit(1);
-  const target = matches[0];
-
-  if (!target || target.id === DELETED_USER_ID) {
-    return reject("shareBoard", userId, boardId, "unknown_user", NOT_FOUND);
-  }
-
-  if (target.id === author) {
-    return reject("shareBoard", userId, boardId, "is_author", "Этот пользователь уже автор доски");
+  const resolved = await lookupShareUsername(rawUsername);
+  if ("error" in resolved) {
+    return reject("shareBoard", userId, boardId, resolved.reason, resolved.error);
   }
 
   const existing = await db
     .select({ userId: board_x_user.user_id })
     .from(board_x_user)
-    .where(and(eq(board_x_user.user_id, target.id), eq(board_x_user.board, boardId)))
+    .where(and(eq(board_x_user.user_id, resolved.userId), eq(board_x_user.board, boardId)))
     .limit(1);
 
   if (existing.length > 0) {
@@ -147,12 +216,12 @@ export async function shareBoard(boardId: number, rawUsername: string): Promise<
   }
 
   try {
-    await db.insert(board_x_user).values({ user_id: target.id, board: boardId });
+    await db.insert(board_x_user).values({ user_id: resolved.userId, board: boardId });
   } catch (error) {
     if (isUniqueViolation(error)) {
       return reject("shareBoard", userId, boardId, "already_member_race", "Уже есть доступ");
     }
-    log("ERROR", "shareBoard", { userId, boardId, targetUserId: target.id, reason: "insert_failed" });
+    log("ERROR", "shareBoard", { userId, boardId, targetUserId: resolved.userId, reason: "insert_failed" });
     throw error;
   }
 
@@ -160,12 +229,122 @@ export async function shareBoard(boardId: number, rawUsername: string): Promise<
   log("DECISION", "shareBoard", {
     userId,
     boardId,
-    targetUserId: target.id,
+    targetUserId: resolved.userId,
     result: "added",
   });
-  log("EXIT", "shareBoard", { userId, boardId, targetUserId: target.id, result: "success" });
+  log("EXIT", "shareBoard", { userId, boardId, targetUserId: resolved.userId, result: "success" });
 }
 // [/ANCHOR:shareBoard]
+
+// [ANCHOR:createBoard]
+/**
+ * CONTRACT: createBoard
+ * PURPOSE: Let the caller create one board they author, plus memberships for the usernames staged in the dialog.
+ * PRECONDITIONS: Caller is authenticated. Title and usernames are untrusted.
+ * POSTCONDITIONS: Trims the title and stores null when it is empty. Resolves every username with
+ *          lookupShareUsername before any insert. Rejects a duplicate in the list with «Уже есть доступ».
+ *          When every username is eligible, inserts one board with author set to the caller and one
+ *          board_x_user row per resolved user, in one db.transaction. The author gets no membership row.
+ *          When any username fails, returns that error and leaves no new row. Success calls
+ *          revalidatePath("/", "layout").
+ * INVARIANTS: Never inserts the author or deleted_user as a member. Never creates a user, column,
+ *          task, tag, or comment. A rejected username does not leave a board behind.
+ * SIDE_EFFECTS: One board insert and zero or more board_x_user inserts, or no writes.
+ * FORBIDDEN_CHANGES: Do not insert the board before every username has resolved. Do not weaken
+ *          boardAccessCheck so that any authenticated user may write an existing board.
+ */
+export async function createBoard(
+  rawTitle: string,
+  rawUsernames: string[],
+): Promise<BoardActionState> {
+  const session = await requireUser();
+  const userId = session.userId;
+  log("ENTRY", "createBoard", { userId });
+
+  function rejectCreate(reason: string, error: string): BoardActionState {
+    log("DECISION", "createBoard", { userId, result: "rejected", reason });
+    log("EXIT", "createBoard", { userId, result: "rejected" });
+    return { error };
+  }
+
+  const trimmedTitle = typeof rawTitle === "string" ? rawTitle.trim() : "";
+  const storedTitle = trimmedTitle === "" ? null : trimmedTitle;
+
+  if (!Array.isArray(rawUsernames) || rawUsernames.some((name) => typeof name !== "string")) {
+    return rejectCreate("invalid_usernames", "Введите имя пользователя");
+  }
+
+  const members: { userId: number }[] = [];
+  const seen = new Set<number>();
+  for (const rawUsername of rawUsernames) {
+    const resolved = await lookupShareUsername(rawUsername);
+    if ("error" in resolved) {
+      return rejectCreate(resolved.reason, resolved.error);
+    }
+    if (resolved.userId === userId || resolved.userId === DELETED_USER_ID || seen.has(resolved.userId)) {
+      const namesAuthor = resolved.userId === userId;
+      return rejectCreate(
+        namesAuthor ? "is_author" : resolved.userId === DELETED_USER_ID ? "unknown_user" : "already_member",
+        namesAuthor
+          ? "Этот пользователь уже автор доски"
+          : resolved.userId === DELETED_USER_ID
+            ? NOT_FOUND
+            : "Уже есть доступ",
+      );
+    }
+    seen.add(resolved.userId);
+    members.push({ userId: resolved.userId });
+  }
+
+  let boardId: number;
+  try {
+    boardId = await db.transaction(async (tx) => {
+      const inserted = await tx
+        .insert(board)
+        .values({ title: storedTitle, author: userId })
+        .returning({ id: board.id });
+      const id = inserted[0]?.id;
+      if (id === undefined) {
+        throw new Error("board insert returned no id");
+      }
+
+      for (const member of members) {
+        try {
+          await tx.insert(board_x_user).values({ user_id: member.userId, board: id });
+        } catch (error) {
+          if (postgresCode(error) === "23503") {
+            throw new MemberMissingError();
+          }
+          throw error;
+        }
+      }
+
+      return id;
+    });
+  } catch (error) {
+    if (error instanceof MemberMissingError) {
+      log("ERROR", "createBoard", { userId, reason: "member_missing" });
+      return rejectCreate("member_missing", NOT_FOUND);
+    }
+    log("ERROR", "createBoard", { userId, reason: "insert_failed" });
+    throw error;
+  }
+
+  revalidatePath("/", "layout");
+  log("DECISION", "createBoard", {
+    userId,
+    boardId,
+    memberCount: members.length,
+    result: "created",
+  });
+  log("EXIT", "createBoard", {
+    userId,
+    boardId,
+    memberCount: members.length,
+    result: "success",
+  });
+}
+// [/ANCHOR:createBoard]
 
 // [ANCHOR:revokeBoardShare]
 /**
