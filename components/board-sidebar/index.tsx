@@ -16,6 +16,11 @@ export default function BoardSidebar({
   shared: SharedBoard[];
 }) {
   const [createOpen, setCreateOpen] = useState(false);
+  const [renamingBoardId, setRenamingBoardId] = useState<number | null>(null);
+
+  function stopRenaming(boardId: number) {
+    setRenamingBoardId((current) => (current === boardId ? null : current));
+  }
 
   return (
     <aside className="flex w-64 shrink-0 flex-col gap-4 overflow-y-auto border-r border-zinc-200 p-3 dark:border-zinc-800">
@@ -25,7 +30,13 @@ export default function BoardSidebar({
       <CreateBoardDialog open={createOpen} onOpenChange={setCreateOpen} />
       <BoardSection heading="Мои доски" empty={owned.length === 0}>
         {owned.map((board) => (
-          <OwnedBoardRow key={board.id} board={board} />
+          <OwnedBoardRow
+            key={board.id}
+            board={board}
+            renaming={renamingBoardId === board.id}
+            onStartRename={() => setRenamingBoardId(board.id)}
+            onStopRename={() => stopRenaming(board.id)}
+          />
         ))}
       </BoardSection>
       <BoardSection heading="Общие" empty={shared.length === 0}>

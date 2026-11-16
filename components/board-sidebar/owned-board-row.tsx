@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
-import { MoreHorizontalIcon } from "lucide-react";
+import { CheckIcon, MoreHorizontalIcon, XIcon } from "lucide-react";
 import {
   deleteBoard,
+  renameBoard,
   revokeBoardShare,
   shareBoard,
 } from "@/app/actions/boards";
@@ -33,12 +34,62 @@ type AddMemberForm = {
   username: string;
 };
 
-export function OwnedBoardRow({ board }: { board: OwnedBoard }) {
+type RenameForm = {
+  title: string;
+};
+
+export function OwnedBoardRow({
+  board,
+  renaming,
+  onStartRename,
+  onStopRename,
+}: {
+  board: OwnedBoard;
+  renaming: boolean;
+  onStartRename: () => void;
+  onStopRename: () => void;
+}) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [accessOpen, setAccessOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const label = boardLabel(board.title);
+  const {
+    register: registerTitle,
+    handleSubmit: handleRenameSubmit,
+    reset: resetTitle,
+    setError: setTitleError,
+    setFocus: setTitleFocus,
+    formState: { errors: titleErrors, isSubmitting: isRenaming },
+  } = useForm<RenameForm>({
+    defaultValues: { title: board.title ?? "" },
+  });
+
+  // The menu returns focus to "⋯" as it closes. Waiting one frame lets that happen first, then moves focus into the field.
+  useEffect(() => {
+    if (!renaming) {
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      setTitleFocus("title");
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [renaming, setTitleFocus]);
+
+  const onRename = handleRenameSubmit(async (values) => {
+    const result = await renameBoard(board.id, values.title);
+    if (result?.error) {
+      setTitleError("title", { type: "server", message: result.error });
+      return;
+    }
+    onStopRename();
+  });
+
+  function cancelRename() {
+    resetTitle({ title: board.title ?? "" });
+    onStopRename();
+  }
+
   const {
     register,
     handleSubmit,
@@ -82,15 +133,57 @@ export function OwnedBoardRow({ board }: { board: OwnedBoard }) {
   }
 
   return (
-    <div className="flex items-center gap-1">
-      <Button
-        type="button"
-        variant="ghost"
-        className="min-w-0 flex-1 justify-start"
-        onClick={onTitleClick}
-      >
-        <span className="truncate">{label}</span>
-      </Button>
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center gap-1">
+      {renaming ? (
+        <form
+          noValidate
+          onSubmit={onRename}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              cancelRename();
+            }
+          }}
+          className="flex min-w-0 flex-1 items-center gap-1"
+        >
+          <input
+            aria-label="Название доски"
+            disabled={pending || isRenaming}
+            aria-invalid={titleErrors.title ? true : undefined}
+            className="min-w-0 flex-1 rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
+            {...registerTitle("title")}
+          />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Отмена"
+            disabled={pending || isRenaming}
+            onClick={cancelRename}
+          >
+            <XIcon />
+          </Button>
+          <Button
+            type="submit"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Подтвердить"
+            disabled={pending || isRenaming}
+          >
+            <CheckIcon />
+          </Button>
+        </form>
+      ) : (
+        <Button
+          type="button"
+          variant="ghost"
+          className="min-w-0 flex-1 justify-start"
+          onClick={onTitleClick}
+        >
+          <span className="truncate">{label}</span>
+        </Button>
+      )}
       <DropdownMenu>
         <DropdownMenuTrigger
           aria-label="Действия с доской"
@@ -99,6 +192,14 @@ export function OwnedBoardRow({ board }: { board: OwnedBoard }) {
           <MoreHorizontalIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem
+            onClick={() => {
+              resetTitle({ title: board.title ?? "" });
+              onStartRename();
+            }}
+          >
+            Переименовать
+          </DropdownMenuItem>
           <DropdownMenuItem
             onClick={() => {
               setError(null);
@@ -118,6 +219,10 @@ export function OwnedBoardRow({ board }: { board: OwnedBoard }) {
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      </div>
+      {renaming && titleErrors.title?.message && (
+        <p className="text-sm text-red-600">{titleErrors.title.message}</p>
+      )}
 
       <WarningDialog
         open={deleteOpen}

@@ -113,5 +113,10 @@
       date="2026-11-13"
       summary="Initial members are chosen before the board exists and are inserted in the same transaction as the board; a rejected username leaves no board"
       rationale="The create dialog cannot call shareBoard before the board row exists. Staging usernames and inserting them with the board keeps a failed name from leaving an empty board behind. See design.md (add-board-creation) Decision 4." />
+    <decision
+      id="d-board-rename-1"
+      date="2026-11-16"
+      summary="Only the author may rename a board, and a title that is empty after trimming is stored as null, the same rule as creation"
+      rationale="Membership in board_x_user is access, not authorship. A blank rename stays a missing title so the sidebar keeps showing Без названия. See design.md (rename-owned-board) Decisions 2 and 3." />
   </decisions>
 </project-graph>

@@ -101,6 +101,62 @@ export async function deleteBoard(boardId: number): Promise<BoardActionState> {
 }
 // [/ANCHOR:deleteBoard]
 
+// [ANCHOR:renameBoard]
+/**
+ * CONTRACT: renameBoard
+ * PURPOSE: Let the author replace one board's title.
+ * PRECONDITIONS: Caller is authenticated. The title is untrusted.
+ * POSTCONDITIONS: Calls boardAccessCheck. When the caller is board.author, trims the title,
+ *          stores null when the result is empty, otherwise stores the trimmed text, and calls
+ *          revalidatePath("/", "layout"). Otherwise returns «Нет доступа» and writes nothing.
+ *          Updates no column other than board.title.
+ * INVARIANTS: A non-author cannot change the title. Memberships, columns, tasks, tags, and
+ *          comments are not written.
+ * SIDE_EFFECTS: Updates board.title on one row, or no writes.
+ * FORBIDDEN_CHANGES: Do not treat a board_x_user row as permission to rename. Do not weaken
+ *          boardAccessCheck.
+ */
+export async function renameBoard(
+  boardId: number,
+  rawTitle: string,
+): Promise<BoardActionState> {
+  const session = await requireUser();
+  const userId = session.userId;
+  log("ENTRY", "renameBoard", { userId, boardId });
+
+  const allowed = await boardAccessCheck(userId, boardId);
+  if (!allowed) {
+    log("ERROR", "renameBoard", { userId, boardId, reason: "no_access" });
+    return reject("renameBoard", userId, boardId, "no_access", NO_ACCESS);
+  }
+
+  const author = await readAuthor(boardId);
+  if (author !== userId) {
+    log("ERROR", "renameBoard", { userId, boardId, reason: "not_author" });
+    return reject("renameBoard", userId, boardId, "not_author", NO_ACCESS);
+  }
+
+  const trimmedTitle = typeof rawTitle === "string" ? rawTitle.trim() : "";
+  const storedTitle = trimmedTitle === "" ? null : trimmedTitle;
+  const titleStoredNull = storedTitle === null;
+
+  const updated = await db
+    .update(board)
+    .set({ title: storedTitle })
+    .where(and(eq(board.id, boardId), eq(board.author, userId)))
+    .returning({ id: board.id });
+
+  if (updated.length === 0) {
+    log("ERROR", "renameBoard", { userId, boardId, reason: "not_updated", titleStoredNull });
+    return reject("renameBoard", userId, boardId, "not_updated", NO_ACCESS);
+  }
+
+  revalidatePath("/", "layout");
+  log("DECISION", "renameBoard", { userId, boardId, titleStoredNull, result: "renamed" });
+  log("EXIT", "renameBoard", { userId, boardId, titleStoredNull, result: "success" });
+}
+// [/ANCHOR:renameBoard]
+
 // [ANCHOR:lookupShareUsername]
 /**
  * CONTRACT: lookupShareUsername
