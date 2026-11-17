@@ -4,11 +4,22 @@ import { startTransition, useActionState } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { login } from "@/app/actions/auth";
+import { login, type AuthFormState } from "@/app/actions/auth";
+import { ACTION_FAILED_MESSAGE, rethrowNavigationError } from "@/lib/action-error";
+import { ActionAlert } from "@/components/ui/alert";
 import { loginFormSchema } from "@/lib/validation/auth";
 
+async function submitLogin(prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  try {
+    return await login(prev, formData);
+  } catch (error) {
+    rethrowNavigationError(error);
+    return { error: ACTION_FAILED_MESSAGE };
+  }
+}
+
 export default function LoginPage() {
-  const [state, formAction, pending] = useActionState(login, undefined);
+  const [state, formAction, pending] = useActionState(submitLogin, undefined);
   const {
     register,
     handleSubmit,
@@ -66,7 +77,7 @@ export default function LoginPage() {
           )}
         </div>
 
-        {state?.error && <p className="text-sm text-red-600">{state.error}</p>}
+        {state?.error && <ActionAlert message={state.error} />}
 
         <button
           type="submit"

@@ -20,6 +20,9 @@
     <component id="boardActions" type="feature" file="app/actions/boards.ts" />
     <component id="boardSharing" type="feature" file="db/schema.ts#board_x_user" />
     <component id="boardTable" type="feature" file="db/schema.ts#board" />
+    <component id="renderErrorPage" type="feature" file="components/error-page.tsx" />
+    <component id="notFoundPage" type="feature" file="app/not-found.tsx" />
+    <component id="actionError" type="module" file="lib/action-error.ts" />
   </components>
 
   <connections>
@@ -50,6 +53,11 @@
     <connection from="boardAccess" to="structuredLogging" kind="depends-on" />
     <connection from="boardSidebar" to="boardActions" kind="depends-on" />
     <connection from="createBoardDialog" to="boardActions" kind="depends-on" />
+    <connection from="loginUI" to="actionError" kind="depends-on" />
+    <connection from="registerUI" to="actionError" kind="depends-on" />
+    <connection from="boardSidebar" to="actionError" kind="depends-on" />
+    <connection from="createBoardDialog" to="actionError" kind="depends-on" />
+    <connection from="renderErrorPage" to="colorTheme" kind="reads-from" />
   </connections>
 
   <decisions>
@@ -118,5 +126,10 @@
       date="2026-11-16"
       summary="Only the author may rename a board, and a title that is empty after trimming is stored as null, the same rule as creation"
       rationale="Membership in board_x_user is access, not authorship. A blank rename stays a missing title so the sidebar keeps showing Без названия. See design.md (rename-owned-board) Decisions 2 and 3." />
+    <decision
+      id="d-frontend-errors-1"
+      date="2026-11-17"
+      summary="A render failure uses the client error boundaries, a 404 is a separate server page without retry, and a thrown action stays in its existing refusal slot"
+      rationale="error.tsx can retry a failed segment and keeps the surrounding shell. not-found.tsx runs on the server and has no retry, so it does not share the error page. A thrown server action must not replace the form; redirect digests are rethrown so login and requireUser still navigate. See design.md (add-frontend-error-pages) Decisions 1, 2, and 4." />
   </decisions>
 </project-graph>

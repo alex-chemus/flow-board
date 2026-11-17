@@ -10,6 +10,8 @@ import {
   shareBoard,
 } from "@/app/actions/boards";
 import type { OwnedBoard } from "@/lib/board-access";
+import { ACTION_FAILED_MESSAGE, rethrowNavigationError } from "@/lib/action-error";
+import { ActionAlert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -77,12 +79,17 @@ export function OwnedBoardRow({
   }, [renaming, setTitleFocus]);
 
   const onRename = handleRenameSubmit(async (values) => {
-    const result = await renameBoard(board.id, values.title);
-    if (result?.error) {
-      setTitleError("title", { type: "server", message: result.error });
-      return;
+    try {
+      const result = await renameBoard(board.id, values.title);
+      if (result?.error) {
+        setTitleError("title", { type: "server", message: result.error });
+        return;
+      }
+      onStopRename();
+    } catch (error) {
+      rethrowNavigationError(error);
+      setTitleError("title", { type: "server", message: ACTION_FAILED_MESSAGE });
     }
-    onStopRename();
   });
 
   function cancelRename() {
@@ -102,33 +109,48 @@ export function OwnedBoardRow({
 
   function confirmDelete() {
     startTransition(async () => {
-      const result = await deleteBoard(board.id);
-      if (result?.error) {
-        setError(result.error);
-        return;
+      try {
+        const result = await deleteBoard(board.id);
+        if (result?.error) {
+          setError(result.error);
+          return;
+        }
+        setError(null);
+        setDeleteOpen(false);
+      } catch (error) {
+        rethrowNavigationError(error);
+        setError(ACTION_FAILED_MESSAGE);
       }
-      setError(null);
-      setDeleteOpen(false);
     });
   }
 
   const onAdd = handleSubmit(async (values) => {
-    const result = await shareBoard(board.id, values.username);
-    if (result?.error) {
-      setFormError("username", { type: "server", message: result.error });
-      return;
+    try {
+      const result = await shareBoard(board.id, values.username);
+      if (result?.error) {
+        setFormError("username", { type: "server", message: result.error });
+        return;
+      }
+      reset();
+    } catch (error) {
+      rethrowNavigationError(error);
+      setFormError("username", { type: "server", message: ACTION_FAILED_MESSAGE });
     }
-    reset();
   });
 
   function onRemove(memberUserId: number) {
     startTransition(async () => {
-      const result = await revokeBoardShare(board.id, memberUserId);
-      if (result?.error) {
-        setError(result.error);
-        return;
+      try {
+        const result = await revokeBoardShare(board.id, memberUserId);
+        if (result?.error) {
+          setError(result.error);
+          return;
+        }
+        setError(null);
+      } catch (error) {
+        rethrowNavigationError(error);
+        setError(ACTION_FAILED_MESSAGE);
       }
-      setError(null);
     });
   }
 
@@ -273,7 +295,7 @@ export function OwnedBoardRow({
               <p className="text-sm text-red-600">{errors.username.message}</p>
             )}
           </form>
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <ActionAlert message={error} />}
           <ul className="flex flex-col gap-2">
             {board.members.map((member) => (
               <li

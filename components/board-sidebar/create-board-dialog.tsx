@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { createBoard, lookupShareUsername } from "@/app/actions/boards";
+import { ACTION_FAILED_MESSAGE, rethrowNavigationError } from "@/lib/action-error";
+import { ActionAlert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -61,25 +63,35 @@ export function CreateBoardDialog({
       return;
     }
 
-    const result = await lookupShareUsername(values.username);
-    if ("error" in result) {
-      setFormError("username", { type: "server", message: result.error });
-      return;
-    }
+    try {
+      const result = await lookupShareUsername(values.username);
+      if ("error" in result) {
+        setFormError("username", { type: "server", message: result.error });
+        return;
+      }
 
-    setMembers((current) => [...current, result.username]);
-    reset();
+      setMembers((current) => [...current, result.username]);
+      reset();
+    } catch (error) {
+      rethrowNavigationError(error);
+      setFormError("username", { type: "server", message: ACTION_FAILED_MESSAGE });
+    }
   });
 
   function onCreate() {
     setCreateError(null);
     startTransition(async () => {
-      const result = await createBoard(title, members);
-      if (result?.error) {
-        setCreateError(result.error);
-        return;
+      try {
+        const result = await createBoard(title, members);
+        if (result?.error) {
+          setCreateError(result.error);
+          return;
+        }
+        handleOpenChange(false);
+      } catch (error) {
+        rethrowNavigationError(error);
+        setCreateError(ACTION_FAILED_MESSAGE);
       }
-      handleOpenChange(false);
     });
   }
 
@@ -126,7 +138,7 @@ export function CreateBoardDialog({
             <p className="text-sm text-red-600">{errors.username.message}</p>
           )}
         </form>
-        {createError && <p className="text-sm text-red-600">{createError}</p>}
+        {createError && <ActionAlert message={createError} />}
         <ul className="flex flex-col gap-2">
           {members.map((username) => (
             <li key={username} className="flex items-center justify-between gap-2">

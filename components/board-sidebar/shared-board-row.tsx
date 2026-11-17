@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { MoreHorizontalIcon } from "lucide-react";
 import { leaveBoard } from "@/app/actions/boards";
+import { ACTION_FAILED_MESSAGE, rethrowNavigationError } from "@/lib/action-error";
 import type { SharedBoard } from "@/lib/board-access";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,13 +22,18 @@ export function SharedBoardRow({ board }: { board: SharedBoard }) {
 
   function confirmLeave() {
     startTransition(async () => {
-      const result = await leaveBoard(board.id);
-      if (result?.error) {
-        setError(result.error);
-        return;
+      try {
+        const result = await leaveBoard(board.id);
+        if (result?.error) {
+          setError(result.error);
+          return;
+        }
+        setError(null);
+        setLeaveOpen(false);
+      } catch (error) {
+        rethrowNavigationError(error);
+        setError(ACTION_FAILED_MESSAGE);
       }
-      setError(null);
-      setLeaveOpen(false);
     });
   }
 
