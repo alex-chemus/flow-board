@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { CheckIcon, MoreHorizontalIcon, XIcon } from "lucide-react";
 import {
@@ -10,7 +12,12 @@ import {
   shareBoard,
 } from "@/app/actions/boards";
 import type { OwnedBoard } from "@/lib/board-access";
-import { ACTION_FAILED_MESSAGE, rethrowNavigationError } from "@/lib/action-error";
+import {
+  ACTION_FAILED_MESSAGE,
+  rethrowNavigationError,
+} from "@/lib/action-error";
+import { boardLabel } from "@/lib/board-label";
+import { cn } from "@/lib/utils";
 import { ActionAlert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,10 +33,6 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  boardLabel,
-  onTitleClick,
-} from "@/components/board-sidebar/board-title";
 import { WarningDialog } from "@/components/board-sidebar/warning-dialog";
 
 type AddMemberForm = {
@@ -55,6 +58,10 @@ export function OwnedBoardRow({
   const [accessOpen, setAccessOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const pathname = usePathname();
+  const router = useRouter();
+  const href = `/boards/${board.id}`;
+  const current = pathname === href;
   const label = boardLabel(board.title);
   const {
     register: registerTitle,
@@ -88,7 +95,10 @@ export function OwnedBoardRow({
       onStopRename();
     } catch (error) {
       rethrowNavigationError(error);
-      setTitleError("title", { type: "server", message: ACTION_FAILED_MESSAGE });
+      setTitleError("title", {
+        type: "server",
+        message: ACTION_FAILED_MESSAGE,
+      });
     }
   });
 
@@ -117,6 +127,9 @@ export function OwnedBoardRow({
         }
         setError(null);
         setDeleteOpen(false);
+        if (pathname === href) {
+          router.push("/");
+        }
       } catch (error) {
         rethrowNavigationError(error);
         setError(ACTION_FAILED_MESSAGE);
@@ -134,7 +147,10 @@ export function OwnedBoardRow({
       reset();
     } catch (error) {
       rethrowNavigationError(error);
-      setFormError("username", { type: "server", message: ACTION_FAILED_MESSAGE });
+      setFormError("username", {
+        type: "server",
+        message: ACTION_FAILED_MESSAGE,
+      });
     }
   });
 
@@ -157,90 +173,97 @@ export function OwnedBoardRow({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-1">
-      {renaming ? (
-        <form
-          noValidate
-          onSubmit={onRename}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              cancelRename();
-            }
-          }}
-          className="flex min-w-0 flex-1 items-center gap-1"
-        >
-          <input
-            aria-label="Название доски"
-            disabled={pending || isRenaming}
-            aria-invalid={titleErrors.title ? true : undefined}
-            className="min-w-0 flex-1 rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
-            {...registerTitle("title")}
-          />
+        {renaming ? (
+          <form
+            noValidate
+            onSubmit={onRename}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                cancelRename();
+              }
+            }}
+            className={cn(
+              "flex min-w-0 flex-1 items-center gap-1",
+              current && "rounded-md bg-muted dark:bg-muted/50",
+            )}
+          >
+            <input
+              aria-label="Название доски"
+              disabled={pending || isRenaming}
+              aria-invalid={titleErrors.title ? true : undefined}
+              className="min-w-0 flex-1 rounded border border-zinc-300 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-900"
+              {...registerTitle("title")}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Отмена"
+              disabled={pending || isRenaming}
+              onClick={cancelRename}
+            >
+              <XIcon />
+            </Button>
+            <Button
+              type="submit"
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Подтвердить"
+              disabled={pending || isRenaming}
+            >
+              <CheckIcon />
+            </Button>
+          </form>
+        ) : (
           <Button
-            type="button"
             variant="ghost"
-            size="icon-sm"
-            aria-label="Отмена"
-            disabled={pending || isRenaming}
-            onClick={cancelRename}
+            className={cn(
+              "min-w-0 flex-1 justify-start",
+              current && "bg-muted dark:bg-muted/50",
+            )}
+            nativeButton={false}
+            {...(current ? { "aria-current": "page" } : {})}
+            render={<Link href={href} />}
           >
-            <XIcon />
+            <span className="truncate">{label}</span>
           </Button>
-          <Button
-            type="submit"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Подтвердить"
-            disabled={pending || isRenaming}
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            aria-label="Действия с доской"
+            className="inline-flex size-8 items-center justify-center rounded-md hover:bg-muted"
           >
-            <CheckIcon />
-          </Button>
-        </form>
-      ) : (
-        <Button
-          type="button"
-          variant="ghost"
-          className="min-w-0 flex-1 justify-start"
-          onClick={onTitleClick}
-        >
-          <span className="truncate">{label}</span>
-        </Button>
-      )}
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label="Действия с доской"
-          className="inline-flex size-8 items-center justify-center rounded-md hover:bg-muted"
-        >
-          <MoreHorizontalIcon />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem
-            onClick={() => {
-              resetTitle({ title: board.title ?? "" });
-              onStartRename();
-            }}
-          >
-            Переименовать
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() => {
-              setError(null);
-              setDeleteOpen(true);
-            }}
-          >
-            Удалить
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() => {
-              setError(null);
-              reset();
-              setAccessOpen(true);
-            }}
-          >
-            Управление доступом
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+            <MoreHorizontalIcon />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              onClick={() => {
+                resetTitle({ title: board.title ?? "" });
+                onStartRename();
+              }}
+            >
+              Переименовать
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => {
+                setError(null);
+                setDeleteOpen(true);
+              }}
+            >
+              Удалить
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onClick={() => {
+                setError(null);
+                reset();
+                setAccessOpen(true);
+              }}
+            >
+              Управление доступом
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       {renaming && titleErrors.title?.message && (
         <p className="text-sm text-red-600">{titleErrors.title.message}</p>

@@ -1,9 +1,16 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
 import { MoreHorizontalIcon } from "lucide-react";
 import { leaveBoard } from "@/app/actions/boards";
-import { ACTION_FAILED_MESSAGE, rethrowNavigationError } from "@/lib/action-error";
+import {
+  ACTION_FAILED_MESSAGE,
+  rethrowNavigationError,
+} from "@/lib/action-error";
+import { boardLabel } from "@/lib/board-label";
+import { cn } from "@/lib/utils";
 import type { SharedBoard } from "@/lib/board-access";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,10 +19,13 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { boardLabel, onTitleClick } from "@/components/board-sidebar/board-title";
 import { WarningDialog } from "@/components/board-sidebar/warning-dialog";
 
 export function SharedBoardRow({ board }: { board: SharedBoard }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const href = `/boards/${board.id}`;
+  const current = pathname === href;
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -30,6 +40,9 @@ export function SharedBoardRow({ board }: { board: SharedBoard }) {
         }
         setError(null);
         setLeaveOpen(false);
+        if (pathname === href) {
+          router.push("/");
+        }
       } catch (error) {
         rethrowNavigationError(error);
         setError(ACTION_FAILED_MESSAGE);
@@ -40,10 +53,14 @@ export function SharedBoardRow({ board }: { board: SharedBoard }) {
   return (
     <div className="flex items-center gap-1">
       <Button
-        type="button"
         variant="ghost"
-        className="min-w-0 flex-1 justify-start"
-        onClick={onTitleClick}
+        className={cn(
+          "min-w-0 flex-1 justify-start",
+          current && "bg-muted dark:bg-muted/50",
+        )}
+        nativeButton={false}
+        {...(current ? { "aria-current": "page" } : {})}
+        render={<Link href={href} />}
       >
         <span className="truncate">{boardLabel(board.title)}</span>
       </Button>

@@ -129,11 +129,11 @@ After a successful create, the board SHALL appear under «Мои доски» fo
 - **THEN** that board appears under «Общие» and not under «Мои доски»
 
 ### Requirement: Creation adds no board content
-Creating a board SHALL NOT create columns, tasks, tags, or comments, and SHALL NOT navigate.
+Creating a board SHALL NOT create columns, tasks, tags, or comments. A successful create SHALL open that new board's page.
 
 #### Scenario: Empty board, same page
 - **WHEN** the user creates a board
-- **THEN** that board has no columns, tasks, tags, or comments, and the page does not navigate
+- **THEN** that board has no columns, tasks, tags, or comments, its page opens, and its row under «Мои доски» is highlighted
 
 ### Requirement: Unauthenticated create is refused
 A request without an authenticated user SHALL NOT create a board or a membership.

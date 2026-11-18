@@ -24,12 +24,30 @@ The sidebar SHALL show a «Создать» control above the board lists. Activ
 - **WHEN** an authenticated user activates «Создать»
 - **THEN** the creation dialog opens, no board is created, and the page stays where it is
 
-### Requirement: Inert board title
-Activating a board's title in the sidebar SHALL NOT navigate or change board data.
+### Requirement: Board title opens the board
+Activating a board's title in the sidebar SHALL open that board's page and SHALL NOT change board data. This SHALL apply to a board under «Мои доски» and to a board under «Общие».
 
-#### Scenario: Title click does nothing
-- **WHEN** an authenticated user activates a board title in the sidebar
-- **THEN** no navigation occurs and the board is unchanged
+#### Scenario: Owned title opens the board
+- **WHEN** an authenticated user activates a board title under «Мои доски»
+- **THEN** that board's page opens and the board data is unchanged
+
+#### Scenario: Shared title opens the board
+- **WHEN** an authenticated user activates a board title under «Общие»
+- **THEN** that board's page opens and the board data is unchanged
+
+### Requirement: Rename field does not open the board
+While a board title is being edited, activating that field SHALL NOT open the board page.
+
+#### Scenario: Rename stays in the field
+- **WHEN** an authenticated user is renaming a board and activates the title field
+- **THEN** the board page does not open because of that activation
+
+### Requirement: Board menu does not open the board
+Activating «Переименовать», «Удалить», «Управление доступом», or «Покинуть доску» SHALL NOT open the board page.
+
+#### Scenario: Menu action stays put
+- **WHEN** an authenticated user activates one of those menu items
+- **THEN** the board page does not open because of that activation
 
 ### Requirement: Own boards listed first
 The sidebar SHALL list boards the current user authored under the heading «Мои доски», above shared boards, ordered by creation time descending and then by id descending.
@@ -263,3 +281,33 @@ A successful rename SHALL change only the title. The board's position in «Мо�
 #### Scenario: Position and members stay
 - **WHEN** the author renames a board that has members and is not first under «Мои доски»
 - **THEN** the board stays in the same position, those members still have access, and each sees the new title under «Общие» on their next sidebar load
+
+### Requirement: Deleting the open board opens home
+When the author deletes the board whose page is open, the system SHALL open the home page. Deleting a board that is not open SHALL leave the current page unchanged. Cancel and a refused delete SHALL NOT open the home page.
+
+#### Scenario: Open board is deleted
+- **WHEN** the author confirms deletion of the board they are viewing
+- **THEN** the home page opens, that board is gone from the sidebar, and no row is highlighted
+
+#### Scenario: A different board is deleted
+- **WHEN** the author confirms deletion of a board while another page is open
+- **THEN** that page stays open and the deleted board is gone from the sidebar
+
+#### Scenario: Cancel delete stays
+- **WHEN** the author cancels the delete warning for the board they are viewing
+- **THEN** that board's page stays open
+
+### Requirement: Leaving the open board opens home
+When a member leaves the board whose page is open, the system SHALL open the home page. Leaving a board that is not open SHALL leave the current page unchanged. Cancel and a refused leave SHALL NOT open the home page.
+
+#### Scenario: Open shared board is left
+- **WHEN** a member confirms leaving the board they are viewing
+- **THEN** the home page opens, that board is gone from their sidebar, and no row is highlighted
+
+#### Scenario: A different shared board is left
+- **WHEN** a member confirms leaving a board while another page is open
+- **THEN** that page stays open and the left board is gone from their sidebar
+
+#### Scenario: Cancel leave stays
+- **WHEN** the member cancels the leave warning for the board they are viewing
+- **THEN** that board's page stays open

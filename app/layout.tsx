@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Inter } from "next/font/google";
 import AuthStatus from "@/components/auth-status";
+import { ShellHeader } from "@/components/shell-header";
 import ThemeSelect from "@/components/theme-select";
 import "./globals.css";
 import { cn } from "@/lib/utils";
@@ -35,10 +36,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-full flex flex-col">
-        <header className="flex items-center justify-end gap-3 border-b border-zinc-200 px-6 py-3 dark:border-zinc-800">
+        <ShellHeader className="justify-end">
           <ThemeSelect />
           <AuthStatus />
-        </header>
+        </ShellHeader>
         {children}
       </body>
     </html>

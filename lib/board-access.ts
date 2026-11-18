@@ -87,6 +87,62 @@ export async function boardAccessCheck(userId: number, boardId: number): Promise
 }
 // [/ANCHOR:boardAccessCheck]
 
+export type AccessibleBoard = {
+  id: number;
+  title: string | null;
+};
+
+// [ANCHOR:readAccessibleBoard]
+/**
+ * CONTRACT: readAccessibleBoard
+ * PURPOSE: Return the id and title of a board the caller may see.
+ * PRECONDITIONS: userId and boardId are numbers. The caller is authenticated. The board
+ *          may or may not exist.
+ * POSTCONDITIONS: Calls boardAccessCheck first. Returns { id, title } only when that
+ *          check is true and the row is still present. Otherwise returns null and does
+ *          not return a title.
+ * INVARIANTS: Never returns a title when boardAccessCheck is false. Never grants access
+ *          itself.
+ * SIDE_EFFECTS: None.
+ * FORBIDDEN_CHANGES: Do not read the title before the access check. Do not weaken
+ *          boardAccessCheck.
+ */
+export async function readAccessibleBoard(
+  userId: number,
+  boardId: number,
+): Promise<AccessibleBoard | null> {
+  log("ENTRY", "readAccessibleBoard", { userId, boardId });
+
+  const allowed = await boardAccessCheck(userId, boardId);
+  if (!allowed) {
+    log("DECISION", "readAccessibleBoard", { userId, boardId, reason: "denied" });
+    log("EXIT", "readAccessibleBoard", { userId, boardId, reason: "denied" });
+    return null;
+  }
+
+  const rows = await db
+    .select({ id: board.id, title: board.title })
+    .from(board)
+    .where(eq(board.id, boardId))
+    .limit(1);
+
+  const row = rows[0];
+  if (!row) {
+    log("DECISION", "readAccessibleBoard", {
+      userId,
+      boardId,
+      reason: "missing_after_check",
+    });
+    log("EXIT", "readAccessibleBoard", { userId, boardId, reason: "missing_after_check" });
+    return null;
+  }
+
+  log("DECISION", "readAccessibleBoard", { userId, boardId, reason: "allowed" });
+  log("EXIT", "readAccessibleBoard", { userId, boardId, reason: "allowed" });
+  return row;
+}
+// [/ANCHOR:readAccessibleBoard]
+
 // [ANCHOR:listVisibleBoards]
 /**
  * CONTRACT: listVisibleBoards

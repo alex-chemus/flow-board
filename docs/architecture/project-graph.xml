@@ -23,6 +23,8 @@
     <component id="renderErrorPage" type="feature" file="components/error-page.tsx" />
     <component id="notFoundPage" type="feature" file="app/not-found.tsx" />
     <component id="actionError" type="module" file="lib/action-error.ts" />
+    <component id="boardPage" type="feature" file="app/(app)/boards/[boardId]/page.tsx" />
+    <component id="forbiddenPage" type="feature" file="app/(app)/forbidden.tsx" />
   </components>
 
   <connections>
@@ -58,6 +60,8 @@
     <connection from="boardSidebar" to="actionError" kind="depends-on" />
     <connection from="createBoardDialog" to="actionError" kind="depends-on" />
     <connection from="renderErrorPage" to="colorTheme" kind="reads-from" />
+    <connection from="boardPage" to="boardAccess" kind="depends-on" />
+    <connection from="boardPage" to="dataAccessLayer" kind="depends-on" />
   </connections>
 
   <decisions>
@@ -131,5 +135,20 @@
       date="2026-11-17"
       summary="A render failure uses the client error boundaries, a 404 is a separate server page without retry, and a thrown action stays in its existing refusal slot"
       rationale="error.tsx can retry a failed segment and keeps the surrounding shell. not-found.tsx runs on the server and has no retry, so it does not share the error page. A thrown server action must not replace the form; redirect digests are rethrown so login and requireUser still navigate. See design.md (add-frontend-error-pages) Decisions 1, 2, and 4." />
+    <decision
+      id="d-board-page-1"
+      date="2026-11-17"
+      summary="A title click opens /boards/[id]; an inaccessible, missing, or non-numeric board URL renders the forbidden page inside the app header and sidebar and does not reveal the title"
+      rationale="The board page is a later surface on the existing author-or-member check. Missing and inaccessible boards share one page so a link does not reveal whether the board exists. See design.md (add-board-page) Decisions 2, 3, and 6." />
+    <decision
+      id="d-board-page-2"
+      date="2026-11-17"
+      summary="A successful create opens /boards/[id] for that board"
+      rationale="The author should land on the board they just created. The action already has the new id and redirects after the transaction commits. See design.md (add-board-page) Decision 7." />
+    <decision
+      id="d-board-page-3"
+      date="2026-11-17"
+      summary="Deleting or leaving the board that is open sends that user to the home page"
+      rationale="The delete and leave actions do not know which page is open, so the sidebar row navigates only when the current path is that board. Another user's loss of access still shows the forbidden page. See design.md (add-board-page) Decision 8." />
   </decisions>
 </project-graph>

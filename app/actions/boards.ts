@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { DELETED_USER_ID, board, board_x_user, user } from "@/db/schema";
@@ -302,7 +303,7 @@ export async function shareBoard(boardId: number, rawUsername: string): Promise<
  *          When every username is eligible, inserts one board with author set to the caller and one
  *          board_x_user row per resolved user, in one db.transaction. The author gets no membership row.
  *          When any username fails, returns that error and leaves no new row. Success calls
- *          revalidatePath("/", "layout").
+ *          revalidatePath("/", "layout") and redirects to /boards/{id}.
  * INVARIANTS: Never inserts the author or deleted_user as a member. Never creates a user, column,
  *          task, tag, or comment. A rejected username does not leave a board behind.
  * SIDE_EFFECTS: One board insert and zero or more board_x_user inserts, or no writes.
@@ -399,6 +400,7 @@ export async function createBoard(
     memberCount: members.length,
     result: "success",
   });
+  redirect(`/boards/${boardId}`);
 }
 // [/ANCHOR:createBoard]
 
