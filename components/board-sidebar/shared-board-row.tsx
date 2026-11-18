@@ -20,6 +20,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { WarningDialog } from "@/components/board-sidebar/warning-dialog";
+import { TruncatedText } from "@/components/truncated-text";
 
 export function SharedBoardRow({ board }: { board: SharedBoard }) {
   const pathname = usePathname();
@@ -55,14 +56,14 @@ export function SharedBoardRow({ board }: { board: SharedBoard }) {
       <Button
         variant="ghost"
         className={cn(
-          "min-w-0 flex-1 justify-start",
+          "min-w-0 flex-1 justify-start overflow-hidden",
           current && "bg-muted dark:bg-muted/50",
         )}
         nativeButton={false}
         {...(current ? { "aria-current": "page" } : {})}
         render={<Link href={href} />}
       >
-        <span className="truncate">{boardLabel(board.title)}</span>
+        <TruncatedText text={boardLabel(board.title)} />
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger

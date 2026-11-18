@@ -2,6 +2,7 @@ import { forbidden } from "next/navigation";
 import { ShellHeader } from "@/components/shell-header";
 import { requireUser } from "@/lib/dal";
 import { boardLabel } from "@/lib/board-label";
+import { TruncatedText } from "@/components/truncated-text";
 import { readAccessibleBoard } from "@/lib/board-access";
 
 const MAX_BOARD_ID = 2147483647;
@@ -37,7 +38,9 @@ export default async function BoardPage({
   return (
     <>
       <ShellHeader>
-        <h1 className="min-w-0 truncate text-sm font-medium">{boardLabel(accessible.title)}</h1>
+        <h1 className="min-w-0 w-full text-sm font-medium">
+          <TruncatedText text={boardLabel(accessible.title)} />
+        </h1>
       </ShellHeader>
       <div className="flex-1" />
     </>

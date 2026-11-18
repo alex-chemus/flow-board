@@ -34,6 +34,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { WarningDialog } from "@/components/board-sidebar/warning-dialog";
+import { TruncatedText } from "@/components/truncated-text";
 
 type AddMemberForm = {
   username: string;
@@ -219,14 +220,14 @@ export function OwnedBoardRow({
           <Button
             variant="ghost"
             className={cn(
-              "min-w-0 flex-1 justify-start",
+              "min-w-0 flex-1 justify-start overflow-hidden",
               current && "bg-muted dark:bg-muted/50",
             )}
             nativeButton={false}
             {...(current ? { "aria-current": "page" } : {})}
             render={<Link href={href} />}
           >
-            <span className="truncate">{label}</span>
+            <TruncatedText text={label} />
           </Button>
         )}
         <DropdownMenu>
@@ -296,9 +297,11 @@ export function OwnedBoardRow({
         }}
       >
         <DialogContent showCloseButton={false}>
-          <DialogHeader>
+          <DialogHeader className="min-w-0">
             <DialogTitle>Управление доступом</DialogTitle>
-            <DialogDescription>{label}</DialogDescription>
+            <DialogDescription className="min-w-0">
+              <TruncatedText text={label} />
+            </DialogDescription>
           </DialogHeader>
           <form noValidate onSubmit={onAdd} className="flex flex-col gap-2">
             <div className="flex gap-2">
