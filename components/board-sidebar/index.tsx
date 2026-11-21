@@ -23,12 +23,15 @@ export default function BoardSidebar({
   }
 
   return (
-    <aside className="flex w-64 shrink-0 flex-col gap-4 overflow-y-auto border-r border-zinc-200 p-3 dark:border-zinc-800">
-      <Button type="button" variant="outline" onClick={() => setCreateOpen(true)}>
+    <aside
+      data-testid="sidebar"
+      className="flex w-64 shrink-0 flex-col gap-4 overflow-y-auto border-r border-zinc-200 p-3 dark:border-zinc-800"
+    >
+      <Button data-testid="create-board" type="button" variant="outline" onClick={() => setCreateOpen(true)}>
         Создать
       </Button>
       <CreateBoardDialog open={createOpen} onOpenChange={setCreateOpen} />
-      <BoardSection heading="Мои доски" empty={owned.length === 0}>
+      <BoardSection heading="Мои доски" empty={owned.length === 0} testId="owned-section" emptyTestId="owned-empty">
         {owned.map((board) => (
           <OwnedBoardRow
             key={board.id}
@@ -39,7 +42,7 @@ export default function BoardSidebar({
           />
         ))}
       </BoardSection>
-      <BoardSection heading="Общие" empty={shared.length === 0}>
+      <BoardSection heading="Общие" empty={shared.length === 0} testId="shared-section" emptyTestId="shared-empty">
         {shared.map((board) => (
           <SharedBoardRow key={board.id} board={board} />
         ))}

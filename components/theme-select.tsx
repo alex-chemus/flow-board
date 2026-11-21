@@ -98,14 +98,15 @@ export default function ThemeSelect() {
       <SelectTrigger
         size="sm"
         aria-label="Цветовая тема"
+        data-testid="theme-select"
         className="w-36 disabled:opacity-100"
       >
         <SelectValue placeholder="">{(value) => (value ? themeItems[value as ThemeChoice] : "")}</SelectValue>
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="system">Системная</SelectItem>
-        <SelectItem value="light">Светлая</SelectItem>
-        <SelectItem value="dark">Тёмная</SelectItem>
+        <SelectItem value="system" data-testid="theme-system">Системная</SelectItem>
+        <SelectItem value="light" data-testid="theme-light">Светлая</SelectItem>
+        <SelectItem value="dark" data-testid="theme-dark">Тёмная</SelectItem>
       </SelectContent>
     </Select>
   );

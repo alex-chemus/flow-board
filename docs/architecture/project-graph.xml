@@ -150,5 +150,10 @@
       date="2026-11-17"
       summary="Deleting or leaving the board that is open sends that user to the home page"
       rationale="The delete and leave actions do not know which page is open, so the sidebar row navigates only when the current path is that board. Another user's loss of access still shows the forbidden page. See design.md (add-board-page) Decision 8." />
+    <decision
+      id="d-e2e-1"
+      date="2026-11-20"
+      summary="Browser tests run against the flow_board_e2e database, not the development database"
+      rationale="Parallel Playwright workers share one Postgres. A separate database keeps developer data intact and starts from deleted_user and admin. See design.md (add-e2e) Decision 2." />
   </decisions>
 </project-graph>

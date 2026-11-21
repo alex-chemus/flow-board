@@ -36,7 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body className="min-h-full flex flex-col">
-        <ShellHeader className="justify-end">
+        <ShellHeader className="justify-end" testId="app-header">
           <ThemeSelect />
           <AuthStatus />
         </ShellHeader>

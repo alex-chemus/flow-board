@@ -172,7 +172,7 @@ export function OwnedBoardRow({
   }
 
   return (
-    <div className="flex flex-col gap-1">
+    <div data-testid="owned-board" className="flex flex-col gap-1">
       <div className="flex items-center gap-1">
         {renaming ? (
           <form
@@ -184,12 +184,14 @@ export function OwnedBoardRow({
                 cancelRename();
               }
             }}
+            data-testid={current ? "current-board" : "rename-form"}
             className={cn(
               "flex min-w-0 flex-1 items-center gap-1",
               current && "rounded-md bg-muted dark:bg-muted/50",
             )}
           >
             <input
+              data-testid="rename-title"
               aria-label="Название доски"
               disabled={pending || isRenaming}
               aria-invalid={titleErrors.title ? true : undefined}
@@ -200,6 +202,7 @@ export function OwnedBoardRow({
               type="button"
               variant="ghost"
               size="icon-sm"
+              data-testid="rename-cancel"
               aria-label="Отмена"
               disabled={pending || isRenaming}
               onClick={cancelRename}
@@ -210,6 +213,7 @@ export function OwnedBoardRow({
               type="submit"
               variant="ghost"
               size="icon-sm"
+              data-testid="rename-confirm"
               aria-label="Подтвердить"
               disabled={pending || isRenaming}
             >
@@ -223,6 +227,7 @@ export function OwnedBoardRow({
               "min-w-0 flex-1 justify-start overflow-hidden",
               current && "bg-muted dark:bg-muted/50",
             )}
+            data-testid={current ? "current-board" : "board-title"}
             nativeButton={false}
             {...(current ? { "aria-current": "page" } : {})}
             render={<Link href={href} />}
@@ -232,6 +237,7 @@ export function OwnedBoardRow({
         )}
         <DropdownMenu>
           <DropdownMenuTrigger
+            data-testid="board-menu"
             aria-label="Действия с доской"
             className="inline-flex size-8 items-center justify-center rounded-md hover:bg-muted"
           >
@@ -239,6 +245,7 @@ export function OwnedBoardRow({
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem
+              data-testid="board-rename"
               onClick={() => {
                 resetTitle({ title: board.title ?? "" });
                 onStartRename();
@@ -247,6 +254,7 @@ export function OwnedBoardRow({
               Переименовать
             </DropdownMenuItem>
             <DropdownMenuItem
+              data-testid="board-delete"
               onClick={() => {
                 setError(null);
                 setDeleteOpen(true);
@@ -255,6 +263,7 @@ export function OwnedBoardRow({
               Удалить
             </DropdownMenuItem>
             <DropdownMenuItem
+              data-testid="board-share"
               onClick={() => {
                 setError(null);
                 reset();
@@ -267,11 +276,12 @@ export function OwnedBoardRow({
         </DropdownMenu>
       </div>
       {renaming && titleErrors.title?.message && (
-        <p className="text-sm text-red-600">{titleErrors.title.message}</p>
+        <p data-testid="rename-error" className="text-sm text-red-600">{titleErrors.title.message}</p>
       )}
 
       <WarningDialog
         open={deleteOpen}
+        testId="delete-warning"
         title="Удалить доску"
         description="Доска исчезнет у вас и у всех участников вместе с доступом, колонками, задачами и комментариями."
         confirmLabel="Удалить"
@@ -296,7 +306,7 @@ export function OwnedBoardRow({
           }
         }}
       >
-        <DialogContent showCloseButton={false}>
+        <DialogContent data-testid="share-dialog" showCloseButton={false}>
           <DialogHeader className="min-w-0">
             <DialogTitle>Управление доступом</DialogTitle>
             <DialogDescription className="min-w-0">
@@ -306,6 +316,7 @@ export function OwnedBoardRow({
           <form noValidate onSubmit={onAdd} className="flex flex-col gap-2">
             <div className="flex gap-2">
               <input
+                data-testid="share-username"
                 aria-label="Имя пользователя"
                 placeholder="Имя пользователя"
                 autoComplete="off"
@@ -313,23 +324,25 @@ export function OwnedBoardRow({
                 className="min-w-0 flex-1 rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
                 {...register("username")}
               />
-              <Button type="submit" disabled={pending || isSubmitting}>
+              <Button data-testid="share-add" type="submit" disabled={pending || isSubmitting}>
                 Добавить
               </Button>
             </div>
             {errors.username?.message && (
-              <p className="text-sm text-red-600">{errors.username.message}</p>
+              <p data-testid="share-username-error" className="text-sm text-red-600">{errors.username.message}</p>
             )}
           </form>
           {error && <ActionAlert message={error} />}
           <ul className="flex flex-col gap-2">
             {board.members.map((member) => (
               <li
+                data-testid="share-member"
                 key={member.userId}
                 className="flex items-center justify-between gap-2"
               >
                 <span className="truncate">{member.username}</span>
                 <Button
+                  data-testid="share-remove"
                   type="button"
                   variant="ghost"
                   size="sm"

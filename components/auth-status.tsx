@@ -14,10 +14,10 @@ export default async function AuthStatus() {
   if (!profile) {
     return (
       <nav className="flex gap-4 text-sm">
-        <Link href="/login" className="underline">
+        <Link href="/login" data-testid="header-login" className="underline">
           Войти
         </Link>
-        <Link href="/register" className="underline">
+        <Link href="/register" data-testid="header-register" className="underline">
           Регистрация
         </Link>
       </nav>
@@ -26,8 +26,8 @@ export default async function AuthStatus() {
 
   return (
     <form action={logout} className="flex items-center gap-3 text-sm">
-      <span className="text-zinc-500">{profile.username}</span>
-      <button type="submit" className="underline">
+      <span data-testid="header-username" className="text-zinc-500">{profile.username}</span>
+      <button type="submit" data-testid="header-logout" className="underline">
         Выйти
       </button>
     </form>

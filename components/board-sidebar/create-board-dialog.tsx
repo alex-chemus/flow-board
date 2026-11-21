@@ -97,12 +97,13 @@ export function CreateBoardDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent showCloseButton={false}>
+      <DialogContent data-testid="create-board-dialog" showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>Создать доску</DialogTitle>
         </DialogHeader>
         <input
           aria-label="Название"
+          data-testid="create-board-title"
           placeholder="Название"
           value={title}
           autoComplete="off"
@@ -118,6 +119,7 @@ export function CreateBoardDialog({
           <div className="flex gap-2">
             <input
               aria-label="Имя пользователя"
+              data-testid="create-board-username"
               placeholder="Имя пользователя"
               autoComplete="off"
               aria-invalid={errors.username ? true : undefined}
@@ -130,20 +132,21 @@ export function CreateBoardDialog({
                 }
               }}
             />
-            <Button type="submit" disabled={busy}>
+            <Button data-testid="create-board-add" type="submit" disabled={busy}>
               Добавить
             </Button>
           </div>
           {errors.username?.message && (
-            <p className="text-sm text-red-600">{errors.username.message}</p>
+            <p data-testid="create-board-username-error" className="text-sm text-red-600">{errors.username.message}</p>
           )}
         </form>
         {createError && <ActionAlert message={createError} />}
         <ul className="flex flex-col gap-2">
           {members.map((username) => (
-            <li key={username} className="flex items-center justify-between gap-2">
+            <li data-testid="create-board-member" key={username} className="flex items-center justify-between gap-2">
               <span className="truncate">{username}</span>
               <Button
+                data-testid="create-board-remove"
                 type="button"
                 variant="ghost"
                 size="sm"
@@ -157,10 +160,10 @@ export function CreateBoardDialog({
           ))}
         </ul>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
+          <Button data-testid="create-board-cancel" type="button" variant="outline" onClick={() => handleOpenChange(false)}>
             Отмена
           </Button>
-          <Button type="button" disabled={busy} onClick={onCreate}>
+          <Button data-testid="create-board-submit" type="button" disabled={busy} onClick={onCreate}>
             Создать
           </Button>
         </DialogFooter>

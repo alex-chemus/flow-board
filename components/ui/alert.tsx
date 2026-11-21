@@ -65,7 +65,7 @@ function AlertDescription({
 
 function ActionAlert({ message }: { message: string }) {
   return (
-    <Alert variant="destructive">
+    <Alert variant="destructive" data-testid="action-alert">
       <CircleAlertIcon />
       <AlertDescription>{message}</AlertDescription>
     </Alert>

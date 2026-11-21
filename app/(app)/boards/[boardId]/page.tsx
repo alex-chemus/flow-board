@@ -37,7 +37,7 @@ export default async function BoardPage({
 
   return (
     <>
-      <ShellHeader>
+      <ShellHeader testId="board-header">
         <h1 className="min-w-0 w-full text-sm font-medium">
           <TruncatedText text={boardLabel(accessible.title)} />
         </h1>

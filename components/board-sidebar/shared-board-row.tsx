@@ -52,13 +52,14 @@ export function SharedBoardRow({ board }: { board: SharedBoard }) {
   }
 
   return (
-    <div className="flex items-center gap-1">
+    <div data-testid="shared-board" className="flex items-center gap-1">
       <Button
         variant="ghost"
         className={cn(
           "min-w-0 flex-1 justify-start overflow-hidden",
           current && "bg-muted dark:bg-muted/50",
         )}
+        data-testid={current ? "current-board" : "board-title"}
         nativeButton={false}
         {...(current ? { "aria-current": "page" } : {})}
         render={<Link href={href} />}
@@ -67,6 +68,7 @@ export function SharedBoardRow({ board }: { board: SharedBoard }) {
       </Button>
       <DropdownMenu>
         <DropdownMenuTrigger
+          data-testid="board-menu"
           aria-label="Действия с доской"
           className="inline-flex size-8 items-center justify-center rounded-md hover:bg-muted"
         >
@@ -74,6 +76,7 @@ export function SharedBoardRow({ board }: { board: SharedBoard }) {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem
+            data-testid="board-leave"
             onClick={() => {
               setError(null);
               setLeaveOpen(true);
@@ -86,6 +89,7 @@ export function SharedBoardRow({ board }: { board: SharedBoard }) {
 
       <WarningDialog
         open={leaveOpen}
+        testId="leave-warning"
         title="Покинуть доску"
         description="Вы потеряете доступ к этой доске. Доска останется у автора и остальных участников."
         confirmLabel="Покинуть"

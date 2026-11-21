@@ -45,6 +45,7 @@ export default function LoginPage() {
         action={formAction}
         onSubmit={onSubmit}
         noValidate
+        data-testid="login-form"
         className="flex w-full max-w-sm flex-col gap-4"
       >
         <h1 className="text-2xl font-semibold">Вход</h1>
@@ -56,10 +57,11 @@ export default function LoginPage() {
             type="text"
             autoComplete="username"
             className="rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+            data-testid="login-username"
             {...register("username")}
           />
           {errors.username?.message && (
-            <p className="text-sm text-red-600">{errors.username.message}</p>
+            <p data-testid="login-username-error" className="text-sm text-red-600">{errors.username.message}</p>
           )}
         </div>
 
@@ -70,10 +72,11 @@ export default function LoginPage() {
             type="password"
             autoComplete="current-password"
             className="rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+            data-testid="login-password"
             {...register("password")}
           />
           {errors.password?.message && (
-            <p className="text-sm text-red-600">{errors.password.message}</p>
+            <p data-testid="login-password-error" className="text-sm text-red-600">{errors.password.message}</p>
           )}
         </div>
 
@@ -82,6 +85,7 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={pending}
+          data-testid="login-submit"
           className="rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
         >
           {pending ? "Входим..." : "Войти"}

@@ -51,6 +51,7 @@ export default function RegisterPage() {
         action={formAction}
         onSubmit={onSubmit}
         noValidate
+        data-testid="register-form"
         className="flex w-full max-w-sm flex-col gap-4"
       >
         <h1 className="text-2xl font-semibold">Регистрация</h1>
@@ -63,10 +64,11 @@ export default function RegisterPage() {
             autoComplete="username"
             maxLength={20}
             className="rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+            data-testid="register-username"
             {...register("username")}
           />
           {errors.username?.message && (
-            <p className="text-sm text-red-600">{errors.username.message}</p>
+            <p data-testid="register-username-error" className="text-sm text-red-600">{errors.username.message}</p>
           )}
         </div>
 
@@ -84,12 +86,13 @@ export default function RegisterPage() {
                 }
               },
             })}
+            data-testid="register-password"
           />
           <p className="text-xs text-zinc-500">
             Минимум 8 символов, включая одну заглавную букву и одну цифру.
           </p>
           {errors.password?.message && (
-            <p className="text-sm text-red-600">{errors.password.message}</p>
+            <p data-testid="register-password-error" className="text-sm text-red-600">{errors.password.message}</p>
           )}
         </div>
 
@@ -100,10 +103,11 @@ export default function RegisterPage() {
             type="password"
             autoComplete="new-password"
             className="rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+            data-testid="register-confirm"
             {...register("confirmPassword")}
           />
           {errors.confirmPassword?.message && (
-            <p className="text-sm text-red-600">{errors.confirmPassword.message}</p>
+            <p data-testid="register-confirm-error" className="text-sm text-red-600">{errors.confirmPassword.message}</p>
           )}
         </div>
 
@@ -112,6 +116,7 @@ export default function RegisterPage() {
         <button
           type="submit"
           disabled={pending}
+          data-testid="register-submit"
           className="rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
         >
           {pending ? "Создаём аккаунт..." : "Зарегистрироваться"}
