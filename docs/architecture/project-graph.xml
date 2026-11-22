@@ -155,5 +155,10 @@
       date="2026-11-20"
       summary="Browser tests run against the flow_board_e2e database, not the development database"
       rationale="Parallel Playwright workers share one Postgres. A separate database keeps developer data intact and starts from deleted_user and admin. See design.md (add-e2e) Decision 2." />
+    <decision
+      id="d-pin-board-sidebar-1"
+      date="2026-11-22"
+      summary="Sidebar sections are equal flex accordion panels that scroll inside themselves; the stock accordion height animation is not used for those panels"
+      rationale="A content-height accordion panel grows with the board list. Equal flex shares with an inner scrollbar keep each section inside the viewport. See design.md (pin-board-sidebar) Decisions 2 and 3." />
   </decisions>
 </project-graph>
