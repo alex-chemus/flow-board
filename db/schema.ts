@@ -47,14 +47,21 @@ export const tag = pgTable("tag", {
     .references(() => board.id, { onDelete: "cascade" }),
 });
 
-export const state = pgTable("state", {
-  id: integer().primaryKey().generatedAlwaysAsIdentity(),
-  title: varchar().notNull(),
-  value: varchar().notNull(),
-  board: integer()
-    .notNull()
-    .references(() => board.id, { onDelete: "cascade" }),
-});
+export const state = pgTable(
+  "state",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    title: varchar().notNull(),
+    value: integer().notNull(),
+    board: integer()
+      .notNull()
+      .references(() => board.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    unique("state_board_title").on(table.board, table.title),
+    unique("state_board_value").on(table.board, table.value),
+  ],
+);
 
 export const task = pgTable(
   "task",

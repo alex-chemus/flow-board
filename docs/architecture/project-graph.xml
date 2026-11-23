@@ -25,6 +25,8 @@
     <component id="actionError" type="module" file="lib/action-error.ts" />
     <component id="boardPage" type="feature" file="app/(app)/boards/[boardId]/page.tsx" />
     <component id="forbiddenPage" type="feature" file="app/(app)/forbidden.tsx" />
+    <component id="stateTable" type="feature" file="db/schema.ts#state" />
+    <component id="boardStateActions" type="feature" file="app/actions/states.ts" />
   </components>
 
   <connections>
@@ -62,6 +64,11 @@
     <connection from="renderErrorPage" to="colorTheme" kind="reads-from" />
     <connection from="boardPage" to="boardAccess" kind="depends-on" />
     <connection from="boardPage" to="dataAccessLayer" kind="depends-on" />
+    <connection from="boardPage" to="boardStateActions" kind="depends-on" />
+    <connection from="boardStateActions" to="boardAccess" kind="depends-on" />
+    <connection from="boardStateActions" to="stateTable" kind="writes-to" />
+    <connection from="boardStateActions" to="stateTable" kind="reads-from" />
+    <connection from="boardAccess" to="stateTable" kind="reads-from" />
   </connections>
 
   <decisions>
@@ -160,5 +167,10 @@
       date="2026-11-22"
       summary="Sidebar sections are equal flex accordion panels that scroll inside themselves; the stock accordion height animation is not used for those panels"
       rationale="A content-height accordion panel grows with the board list. Equal flex shares with an inner scrollbar keep each section inside the viewport. See design.md (pin-board-sidebar) Decisions 2 and 3." />
+    <decision
+      id="d-board-states-1"
+      date="2026-11-23"
+      summary="state.value is an integer order, only the author may insert a state, and a member may read the columns"
+      rationale="state.value is an integer order because the column is a sequence. Only the author may insert a state, and a member may read the columns. See design.md (add-board-states) Decisions 1, 2, and 3." />
   </decisions>
 </project-graph>

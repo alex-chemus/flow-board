@@ -1,8 +1,8 @@
 import "server-only";
 
-import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { board, board_x_user, user } from "@/db/schema";
+import { DELETED_USER_ID, board, board_x_user, state, user } from "@/db/schema";
 import { log } from "@/lib/log";
 
 export type BoardMember = {
@@ -219,3 +219,70 @@ export async function listVisibleBoards(userId: number): Promise<VisibleBoards> 
   return visible;
 }
 // [/ANCHOR:listVisibleBoards]
+
+export type BoardStateColumn = {
+  id: number;
+  title: string;
+  value: number;
+};
+
+export type BoardStates = {
+  isAuthor: boolean;
+  states: BoardStateColumn[];
+};
+
+// [ANCHOR:readBoardStates]
+/**
+ * CONTRACT: readBoardStates
+ * PURPOSE: Return whether the caller authored the board, and that board's states in order.
+ * PRECONDITIONS: userId and boardId are numbers. The caller is authenticated. The board
+ *          may or may not exist.
+ * POSTCONDITIONS: Calls boardAccessCheck first. Returns null when that check is false and
+ *          does not return states. Otherwise returns { isAuthor, states }. states is
+ *          { id, title, value }[] ordered by value ascending. isAuthor is true only when
+ *          board.author is userId and userId is not DELETED_USER_ID.
+ * INVARIANTS: Never returns states when boardAccessCheck is false. Never grants access
+ *          itself.
+ * SIDE_EFFECTS: None.
+ * FORBIDDEN_CHANGES: Do not read states before the access check. Do not weaken
+ *          boardAccessCheck. Do not change readAccessibleBoard.
+ */
+export async function readBoardStates(
+  userId: number,
+  boardId: number,
+): Promise<BoardStates | null> {
+  log("ENTRY", "readBoardStates", { userId, boardId });
+
+  const allowed = await boardAccessCheck(userId, boardId);
+  if (!allowed) {
+    log("DECISION", "readBoardStates", { userId, boardId, reason: "denied" });
+    log("EXIT", "readBoardStates", { userId, boardId, reason: "denied" });
+    return null;
+  }
+
+  const boards = await db
+    .select({ author: board.author })
+    .from(board)
+    .where(eq(board.id, boardId))
+    .limit(1);
+  const found = boards[0];
+  if (!found) {
+    log("DECISION", "readBoardStates", { userId, boardId, reason: "denied" });
+    log("EXIT", "readBoardStates", { userId, boardId, reason: "denied" });
+    return null;
+  }
+
+  const states = await db
+    .select({ id: state.id, title: state.title, value: state.value })
+    .from(state)
+    .where(eq(state.board, boardId))
+    .orderBy(asc(state.value));
+
+  log("DECISION", "readBoardStates", { userId, boardId, reason: "allowed" });
+  log("EXIT", "readBoardStates", { userId, boardId, reason: "allowed" });
+  return {
+    isAuthor: found.author === userId && userId !== DELETED_USER_ID,
+    states,
+  };
+}
+// [/ANCHOR:readBoardStates]

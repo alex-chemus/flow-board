@@ -24,12 +24,16 @@ When a signed-in user opens a board they authored or belong to, the content area
 - **WHEN** a signed-in user opens an accessible board that has no title
 - **THEN** the board header shows «Без названия»
 
-### Requirement: Empty board body
-The area under the board header SHALL NOT show columns, tasks, or tags.
+### Requirement: Board body shows states
+The area under the board header SHALL show that board's state columns and SHALL NOT show tasks or tags. A board with no states SHALL show no columns in that area.
 
-#### Scenario: Open board has no canvas
-- **WHEN** a signed-in user opens a board they can access
+#### Scenario: Open board has no states
+- **WHEN** a signed-in user opens a board they can access and that board has no states
 - **THEN** the area under the board header shows no columns, tasks, or tags
+
+#### Scenario: Open board has states
+- **WHEN** a signed-in user opens a board they can access and that board has states
+- **THEN** the area under the board header shows those state columns and shows no tasks or tags
 
 ### Requirement: Current board row is highlighted
 The sidebar row of the open board SHALL be highlighted, under «Мои доски» or «Общие». Exactly one row SHALL be highlighted. The highlight SHALL remain while that board's title is being renamed.
