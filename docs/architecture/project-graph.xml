@@ -27,6 +27,7 @@
     <component id="forbiddenPage" type="feature" file="app/(app)/forbidden.tsx" />
     <component id="stateTable" type="feature" file="db/schema.ts#state" />
     <component id="boardStateActions" type="feature" file="app/actions/states.ts" />
+    <component id="editStatesControl" type="feature" file="components/edit-states-control.tsx" />
   </components>
 
   <connections>
@@ -67,6 +68,7 @@
     <connection from="boardPage" to="boardStateActions" kind="depends-on" />
     <connection from="boardStateActions" to="boardAccess" kind="depends-on" />
     <connection from="boardStateActions" to="stateTable" kind="writes-to" />
+    <connection from="editStatesControl" to="boardStateActions" kind="depends-on" />
     <connection from="boardStateActions" to="stateTable" kind="reads-from" />
     <connection from="boardAccess" to="stateTable" kind="reads-from" />
   </connections>
@@ -172,5 +174,10 @@
       date="2026-11-23"
       summary="state.value is an integer order, only the author may insert a state, and a member may read the columns"
       rationale="state.value is an integer order because the column is a sequence. Only the author may insert a state, and a member may read the columns. See design.md (add-board-states) Decisions 1, 2, and 3." />
+    <decision
+      id="d-board-states-2"
+      date="2026-11-24"
+      summary="Reordering rewrites state.value to 1..n in one statement inside the author transaction"
+      rationale="state_board_value is checked row by row, so the statement first sets value to -id and then assigns 1..n. See design.md (reorder-board-states) Decision 2." />
   </decisions>
 </project-graph>

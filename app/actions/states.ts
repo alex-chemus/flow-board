@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { DELETED_USER_ID, board, state } from "@/db/schema";
 import { requireUser } from "@/lib/dal";
 import { boardAccessCheck } from "@/lib/board-access";
+import { ACTION_FAILED_MESSAGE } from "@/lib/action-error";
 import { BLANK_TITLE, DUPLICATE_TITLE, NO_ACCESS } from "@/lib/constants/add-state";
 import { POSTGRES_INTEGER_MAX } from "@/lib/constants/postgres";
 import { log } from "@/lib/log";
@@ -196,3 +197,172 @@ export async function addBoardState(
   });
 }
 // [/ANCHOR:addBoardState]
+
+export type ReorderBoardStatesReason = "no_access" | "not_author" | "stale_columns";
+
+export type ReorderBoardStatesResult =
+  | { error: string; reason: ReorderBoardStatesReason }
+  | undefined;
+
+type ReorderOutcome = { kind: "no_access" } | { kind: "not_author" } | { kind: "stale_columns" } | { kind: "reordered" };
+
+function rejectReorder(
+  userId: number,
+  boardId: number,
+  reason: ReorderBoardStatesReason,
+  error: string,
+): ReorderBoardStatesResult {
+  log("DECISION", "reorderBoardStates", { userId, boardId, reason, result: "rejected" });
+  log("ERROR", "reorderBoardStates", { userId, boardId, reason });
+  log("EXIT", "reorderBoardStates", { userId, boardId, reason, result: "rejected" });
+  return { error, reason };
+}
+
+function isStateId(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= POSTGRES_INTEGER_MAX;
+}
+
+function isSameIdSet(current: number[], submitted: number[]): boolean {
+  if (current.length !== submitted.length) {
+    return false;
+  }
+  const remaining = new Map<number, number>();
+  for (const id of current) {
+    remaining.set(id, (remaining.get(id) ?? 0) + 1);
+  }
+  for (const id of submitted) {
+    const count = remaining.get(id);
+    if (count == null) {
+      return false;
+    }
+    if (count === 1) {
+      remaining.delete(id);
+    } else {
+      remaining.set(id, count - 1);
+    }
+  }
+  return remaining.size === 0;
+}
+
+// [ANCHOR:reorderBoardStates]
+/**
+ * CONTRACT: reorderBoardStates
+ * PURPOSE: Replace the column order of a board the caller authored.
+ * PRECONDITIONS: The caller is authenticated. boardId is a number. The ordered ids are untrusted.
+ *          The board may or may not exist.
+ * POSTCONDITIONS: Calls boardAccessCheck first. Returns «Нет доступа» and writes nothing
+ *          when that check is false, when board.author is not the caller, or when the
+ *          caller is DELETED_USER_ID. Returns the failure alert and writes nothing when the
+ *          ids are not exactly the current set of states on that board (a duplicate, a missing
+ *          id, or an id from another board). Otherwise, in one transaction, sets value to 1..n
+ *          in the submitted order. On success calls revalidatePath("/", "layout").
+ * INVARIANTS: A board_x_user row is never enough to reorder. The write is one statement.
+ *          That statement first sets value to -id, then assigns 1..n. A direct assignment
+ *          collides because state_board_value is checked row by row. Titles are not changed.
+ *          States are not inserted or deleted. addBoardState still appends after the new maximum.
+ * SIDE_EFFECTS: One update of existing rows, or no writes. Revalidates the layout only after
+ *          the update commits.
+ * FORBIDDEN_CHANGES: Do not treat membership as permission to reorder. Do not weaken
+ *          boardAccessCheck. Do not update value outside this transaction or in more than one statement.
+ */
+export async function reorderBoardStates(
+  boardId: number,
+  orderedIds: number[],
+): Promise<ReorderBoardStatesResult> {
+  const session = await requireUser();
+  const userId = session.userId;
+  log("ENTRY", "reorderBoardStates", { userId, boardId });
+
+  const allowed = await boardAccessCheck(userId, boardId);
+  if (!allowed) {
+    return rejectReorder(userId, boardId, "no_access", NO_ACCESS);
+  }
+
+  if (userId === DELETED_USER_ID) {
+    return rejectReorder(userId, boardId, "not_author", NO_ACCESS);
+  }
+
+  const authors = await db
+    .select({ author: board.author })
+    .from(board)
+    .where(eq(board.id, boardId))
+    .limit(1);
+  if (authors[0]?.author !== userId) {
+    return rejectReorder(userId, boardId, "not_author", NO_ACCESS);
+  }
+
+  const submitted = Array.isArray(orderedIds) ? orderedIds : [];
+  if (!Array.isArray(orderedIds) || !submitted.every(isStateId)) {
+    return rejectReorder(userId, boardId, "stale_columns", ACTION_FAILED_MESSAGE);
+  }
+
+  let outcome: ReorderOutcome;
+  try {
+    outcome = await db.transaction(async (tx) => {
+      await tx.execute(sql`select ${board.id} from ${board} where ${board.id} = ${boardId} for update`);
+
+      const locked = await tx
+        .select({ author: board.author })
+        .from(board)
+        .where(eq(board.id, boardId))
+        .limit(1);
+      const author = locked[0]?.author;
+      if (author == null) {
+        return { kind: "no_access" };
+      }
+      if (author !== userId) {
+        return { kind: "not_author" };
+      }
+
+      const rows = await tx
+        .select({ id: state.id })
+        .from(state)
+        .where(eq(state.board, boardId));
+      if (!isSameIdSet(rows.map((row) => row.id), submitted)) {
+        return { kind: "stale_columns" };
+      }
+
+      if (submitted.length === 0) {
+        return { kind: "reordered" };
+      }
+
+      const values = sql.join(
+        submitted.map((id, index) => sql`(${id}::integer, ${index + 1}::integer)`),
+        sql`, `,
+      );
+      await tx.execute(sql`
+        with shifted as (
+          update ${state}
+          set "value" = -"id"
+          where ${state.board} = ${boardId}
+          returning "id"
+        )
+        update ${state} as s
+        set "value" = v.new_value
+        from (values ${values}) as v(id, new_value)
+        where s.id = v.id
+          and s.board = ${boardId}
+          and s.id in (select shifted.id from shifted)
+      `);
+      return { kind: "reordered" };
+    });
+  } catch (error) {
+    log("ERROR", "reorderBoardStates", { userId, boardId, reason: "update_failed" });
+    throw error;
+  }
+
+  if (outcome.kind === "no_access") {
+    return rejectReorder(userId, boardId, "no_access", NO_ACCESS);
+  }
+  if (outcome.kind === "not_author") {
+    return rejectReorder(userId, boardId, "not_author", NO_ACCESS);
+  }
+  if (outcome.kind === "stale_columns") {
+    return rejectReorder(userId, boardId, "stale_columns", ACTION_FAILED_MESSAGE);
+  }
+
+  revalidatePath("/", "layout");
+  log("DECISION", "reorderBoardStates", { userId, boardId, reason: "reordered", result: "reordered" });
+  log("EXIT", "reorderBoardStates", { userId, boardId, reason: "reordered", result: "success" });
+}
+// [/ANCHOR:reorderBoardStates]

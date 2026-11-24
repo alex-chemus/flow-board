@@ -1,5 +1,6 @@
 import { forbidden } from "next/navigation";
 import { AddStateControl } from "@/components/add-state-control";
+import { EditStatesControl } from "@/components/edit-states-control";
 import { ShellHeader } from "@/components/shell-header";
 import { requireUser } from "@/lib/dal";
 import { boardLabel } from "@/lib/board-label";
@@ -47,10 +48,19 @@ export default async function BoardPage({
           <TruncatedText text={boardLabel(accessible.title)} />
         </h1>
         {canvas.isAuthor ? (
-          <AddStateControl
-            boardId={id}
-            titles={canvas.states.map((column) => column.title)}
-          />
+          <div className="flex shrink-0 items-center gap-2">
+            <EditStatesControl
+              boardId={id}
+              columns={canvas.states.map((column) => ({
+                id: column.id,
+                title: column.title,
+              }))}
+            />
+            <AddStateControl
+              boardId={id}
+              titles={canvas.states.map((column) => column.title)}
+            />
+          </div>
         ) : null}
       </ShellHeader>
       <div
