@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { USER_NOT_FOUND } from "@/lib/constants/messages";
 import { boardRow, insertBoard, insertUser, signIn, uniqueName, userId } from "./utils/support";
 
 async function asAdmin(page: Page) {
@@ -98,7 +99,7 @@ test("creation dialog stages members and stores the trimmed title", async ({ pag
 
   await page.getByTestId("create-board-username").fill(differentCase);
   await page.getByTestId("create-board-add").click();
-  await expect(page.getByTestId("create-board-username-error")).toHaveText("Пользователь не найден");
+  await expect(page.getByTestId("create-board-username-error")).toHaveText(USER_NOT_FOUND);
 
   await page.getByTestId("create-board-username").fill("");
   await page.getByTestId("create-board-add").click();
@@ -110,7 +111,7 @@ test("creation dialog stages members and stores the trimmed title", async ({ pag
 
   await page.getByTestId("create-board-username").fill("deleted_user");
   await page.getByTestId("create-board-add").click();
-  await expect(page.getByTestId("create-board-username-error")).toHaveText("Пользователь не найден");
+  await expect(page.getByTestId("create-board-username-error")).toHaveText(USER_NOT_FOUND);
 
   await page.getByTestId("create-board-username").fill(exact);
   await page.getByTestId("create-board-add").click();

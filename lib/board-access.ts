@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { DELETED_USER_ID, board, board_x_user, state, user } from "@/db/schema";
+import { DELETED_USER_ID, board, board_x_user, state, task, user } from "@/db/schema";
 import { log } from "@/lib/log";
 
 export type BoardMember = {
@@ -286,3 +286,286 @@ export async function readBoardStates(
   };
 }
 // [/ANCHOR:readBoardStates]
+
+export type BoardTaskCard = {
+  id: number;
+  title: string;
+  assigneeId: number | null;
+  assigneeUsername: string | null;
+};
+
+export type BoardColumnWithTasks = {
+  id: number;
+  title: string;
+  value: number;
+  tasks: BoardTaskCard[];
+};
+
+export type BoardWithTasks = {
+  isAuthor: boolean;
+  states: BoardColumnWithTasks[];
+};
+
+export type TaskDetail = {
+  id: number;
+  title: string;
+  description: string | null;
+  stateId: number;
+  authorId: number;
+  assigneeId: number | null;
+  assigneeUsername: string | null;
+  canDelete: boolean;
+};
+
+export type AssigneeChoices = {
+  options: BoardMember[];
+  defaultAssigneeId: number | null;
+};
+
+// [ANCHOR:readBoardWithTasks]
+/**
+ * CONTRACT: readBoardWithTasks
+ * PURPOSE: Return the columns and tasks a caller may see on one board.
+ * PRECONDITIONS: userId and boardId are numbers. The caller is authenticated. The board
+ *          may or may not exist.
+ * POSTCONDITIONS: Calls boardAccessCheck first. Returns null when that check is false and
+ *          does not return tasks. Otherwise returns { isAuthor, states }. states is ordered
+ *          by value ascending. Each state includes tasks ordered by priority ascending, each
+ *          { id, title, assigneeId, assigneeUsername }. assigneeUsername is null when
+ *          assignee is null. isAuthor is true only when board.author is userId and userId
+ *          is not DELETED_USER_ID.
+ * INVARIANTS: Never returns tasks when boardAccessCheck is false. Never grants access
+ *          itself. Does not change readBoardStates.
+ * SIDE_EFFECTS: None.
+ * FORBIDDEN_CHANGES: Do not read tasks before the access check. Do not weaken
+ *          boardAccessCheck.
+ */
+export async function readBoardWithTasks(
+  userId: number,
+  boardId: number,
+): Promise<BoardWithTasks | null> {
+  log("ENTRY", "readBoardWithTasks", { userId, boardId });
+
+  const allowed = await boardAccessCheck(userId, boardId);
+  if (!allowed) {
+    log("DECISION", "readBoardWithTasks", { userId, boardId, reason: "denied" });
+    log("EXIT", "readBoardWithTasks", { userId, boardId, reason: "denied" });
+    return null;
+  }
+
+  const boards = await db
+    .select({ author: board.author })
+    .from(board)
+    .where(eq(board.id, boardId))
+    .limit(1);
+  const found = boards[0];
+  if (!found) {
+    log("DECISION", "readBoardWithTasks", { userId, boardId, reason: "denied" });
+    log("EXIT", "readBoardWithTasks", { userId, boardId, reason: "denied" });
+    return null;
+  }
+
+  const states = await db
+    .select({ id: state.id, title: state.title, value: state.value })
+    .from(state)
+    .where(eq(state.board, boardId))
+    .orderBy(asc(state.value));
+
+  const taskRows = await db
+    .select({
+      id: task.id,
+      title: task.title,
+      stateId: task.state,
+      priority: task.priority,
+      assigneeId: task.assignee,
+      assigneeUsername: user.username,
+    })
+    .from(task)
+    .leftJoin(user, eq(user.id, task.assignee))
+    .where(eq(task.board, boardId))
+    .orderBy(asc(task.priority), asc(task.id));
+
+  const tasksByState = new Map<number, BoardTaskCard[]>();
+  for (const row of taskRows) {
+    const list = tasksByState.get(row.stateId) ?? [];
+    list.push({
+      id: row.id,
+      title: row.title,
+      assigneeId: row.assigneeId,
+      assigneeUsername: row.assigneeUsername,
+    });
+    tasksByState.set(row.stateId, list);
+  }
+
+  log("DECISION", "readBoardWithTasks", { userId, boardId, reason: "allowed" });
+  log("EXIT", "readBoardWithTasks", { userId, boardId, reason: "allowed" });
+  return {
+    isAuthor: found.author === userId && userId !== DELETED_USER_ID,
+    states: states.map((column) => ({
+      ...column,
+      tasks: tasksByState.get(column.id) ?? [],
+    })),
+  };
+}
+// [/ANCHOR:readBoardWithTasks]
+
+// [ANCHOR:readTask]
+/**
+ * CONTRACT: readTask
+ * PURPOSE: Return one task on a board the caller may see.
+ * PRECONDITIONS: userId, boardId, and taskId are numbers. The caller is authenticated.
+ * POSTCONDITIONS: Calls boardAccessCheck first. Returns null when that check is false,
+ *          when the task is missing, or when task.board is not boardId. Otherwise returns
+ *          the title, description, state id, author id, assignee id, assignee username, and
+ *          canDelete. canDelete is true only when userId is not DELETED_USER_ID and userId
+ *          is task.author or task.assignee.
+ * INVARIANTS: Never returns a task from another board. Never grants access itself.
+ * SIDE_EFFECTS: None.
+ * FORBIDDEN_CHANGES: Do not read the task before the access check. Do not treat board
+ *          authorship as delete permission.
+ */
+export async function readTask(
+  userId: number,
+  boardId: number,
+  taskId: number,
+): Promise<TaskDetail | null> {
+  log("ENTRY", "readTask", { userId, boardId, taskId });
+
+  const allowed = await boardAccessCheck(userId, boardId);
+  if (!allowed) {
+    log("DECISION", "readTask", { userId, boardId, taskId, reason: "denied" });
+    log("EXIT", "readTask", { userId, boardId, taskId, reason: "denied" });
+    return null;
+  }
+
+  const rows = await db
+    .select({
+      id: task.id,
+      title: task.title,
+      description: task.description,
+      stateId: task.state,
+      authorId: task.author,
+      assigneeId: task.assignee,
+      assigneeUsername: user.username,
+      boardId: task.board,
+    })
+    .from(task)
+    .leftJoin(user, eq(user.id, task.assignee))
+    .where(eq(task.id, taskId))
+    .limit(1);
+  const row = rows[0];
+  if (!row || row.boardId !== boardId) {
+    log("DECISION", "readTask", { userId, boardId, taskId, reason: "missing_task" });
+    log("EXIT", "readTask", { userId, boardId, taskId, reason: "missing_task" });
+    return null;
+  }
+
+  const canDelete =
+    userId !== DELETED_USER_ID && (userId === row.authorId || userId === row.assigneeId);
+  log("DECISION", "readTask", { userId, boardId, taskId, reason: "allowed" });
+  log("EXIT", "readTask", { userId, boardId, taskId, reason: "allowed" });
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    stateId: row.stateId,
+    authorId: row.authorId,
+    assigneeId: row.assigneeId,
+    assigneeUsername: row.assigneeUsername,
+    canDelete,
+  };
+}
+// [/ANCHOR:readTask]
+
+// [ANCHOR:readAssigneeOptions]
+/**
+ * CONTRACT: readAssigneeOptions
+ * PURPOSE: Return the assignee choices for a form on a board the caller may see.
+ * PRECONDITIONS: userId and boardId are numbers. currentAssigneeId may be null. The caller
+ *          is authenticated.
+ * POSTCONDITIONS: Calls boardAccessCheck first. Returns null when that check is false.
+ *          Otherwise returns { options, defaultAssigneeId }. options is the board author
+ *          when that author is not DELETED_USER_ID, then members ordered by username,
+ *          excluding the author and DELETED_USER_ID, each once. Includes deleted_user only
+ *          when currentAssigneeId is DELETED_USER_ID. defaultAssigneeId is the board
+ *          author's id, or null when that author is the sentinel.
+ * INVARIANTS: The sentinel is never a choice for create. Never grants access itself.
+ * SIDE_EFFECTS: None.
+ * FORBIDDEN_CHANGES: Do not list every user in the database. Do not weaken boardAccessCheck.
+ */
+export async function readAssigneeOptions(
+  userId: number,
+  boardId: number,
+  currentAssigneeId: number | null,
+): Promise<AssigneeChoices | null> {
+  log("ENTRY", "readAssigneeOptions", { userId, boardId });
+
+  const allowed = await boardAccessCheck(userId, boardId);
+  if (!allowed) {
+    log("DECISION", "readAssigneeOptions", { userId, boardId, reason: "denied" });
+    log("EXIT", "readAssigneeOptions", { userId, boardId, reason: "denied" });
+    return null;
+  }
+
+  const boards = await db
+    .select({ author: board.author })
+    .from(board)
+    .where(eq(board.id, boardId))
+    .limit(1);
+  const found = boards[0];
+  if (!found) {
+    log("DECISION", "readAssigneeOptions", { userId, boardId, reason: "denied" });
+    log("EXIT", "readAssigneeOptions", { userId, boardId, reason: "denied" });
+    return null;
+  }
+
+  const options: BoardMember[] = [];
+  if (found.author !== DELETED_USER_ID) {
+    const authors = await db
+      .select({ username: user.username })
+      .from(user)
+      .where(eq(user.id, found.author))
+      .limit(1);
+    const authorName = authors[0]?.username;
+    if (authorName) {
+      options.push({ userId: found.author, username: authorName });
+    }
+  }
+
+  const members = await db
+    .select({ userId: user.id, username: user.username })
+    .from(board_x_user)
+    .innerJoin(user, eq(user.id, board_x_user.user_id))
+    .where(
+      and(
+        eq(board_x_user.board, boardId),
+        ne(board_x_user.user_id, found.author),
+        ne(board_x_user.user_id, DELETED_USER_ID),
+      ),
+    )
+    .orderBy(asc(user.username));
+  options.push(...members);
+
+  if (
+    currentAssigneeId === DELETED_USER_ID &&
+    !options.some((option) => option.userId === DELETED_USER_ID)
+  ) {
+    const sentinels = await db
+      .select({ username: user.username })
+      .from(user)
+      .where(eq(user.id, DELETED_USER_ID))
+      .limit(1);
+    const sentinelName = sentinels[0]?.username;
+    if (sentinelName) {
+      options.push({ userId: DELETED_USER_ID, username: sentinelName });
+    }
+  }
+
+  log("DECISION", "readAssigneeOptions", { userId, boardId, reason: "allowed" });
+  log("EXIT", "readAssigneeOptions", { userId, boardId, reason: "allowed" });
+  return {
+    options,
+    defaultAssigneeId: found.author === DELETED_USER_ID ? null : found.author,
+  };
+}
+// [/ANCHOR:readAssigneeOptions]

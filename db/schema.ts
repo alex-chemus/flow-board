@@ -6,12 +6,13 @@ import {
   unique,
   varchar,
 } from "drizzle-orm/pg-core";
+import { USERNAME_MAX_LENGTH } from "@/lib/constants/user";
 
 export const DELETED_USER_ID = 0;
 
 export const user = pgTable("user", {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
-  username: varchar({ length: 20 }).notNull().unique(),
+  username: varchar({ length: USERNAME_MAX_LENGTH }).notNull().unique(),
   password: varchar({ length: 255 }).notNull(),
 });
 
@@ -82,6 +83,7 @@ export const task = pgTable(
       .notNull()
       .default(DELETED_USER_ID)
       .references(() => user.id, { onDelete: "set default" }),
+    assignee: integer().references(() => user.id, { onDelete: "set null" }),
   },
   (table) => [
     unique("priority_constraint").on(table.board, table.state, table.priority),

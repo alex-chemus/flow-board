@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { USER_NOT_FOUND } from "@/lib/constants/messages";
 import { boardRow, insertBoard, insertUser, signIn, uniqueName, userId } from "./utils/support";
 
 async function openShare(page: Page, title: string) {
@@ -55,7 +56,7 @@ test("the author manages members and a stranger does not see the board", async (
   const share = page.getByTestId("share-dialog");
   await share.getByTestId("share-username").fill(memberName.toUpperCase());
   await share.getByTestId("share-add").click();
-  await expect(share.getByTestId("share-username-error")).toHaveText("Пользователь не найден");
+  await expect(share.getByTestId("share-username-error")).toHaveText(USER_NOT_FOUND);
   await expect(share.getByTestId("action-alert")).toHaveCount(0);
 
   await share.getByTestId("share-username").fill("");
@@ -64,11 +65,11 @@ test("the author manages members and a stranger does not see the board", async (
 
   await share.getByTestId("share-username").fill("nobody-here");
   await share.getByTestId("share-add").click();
-  await expect(share.getByTestId("share-username-error")).toHaveText("Пользователь не найден");
+  await expect(share.getByTestId("share-username-error")).toHaveText(USER_NOT_FOUND);
 
   await share.getByTestId("share-username").fill("deleted_user");
   await share.getByTestId("share-add").click();
-  await expect(share.getByTestId("share-username-error")).toHaveText("Пользователь не найден");
+  await expect(share.getByTestId("share-username-error")).toHaveText(USER_NOT_FOUND);
 
   await share.getByTestId("share-username").fill("admin");
   await share.getByTestId("share-add").click();

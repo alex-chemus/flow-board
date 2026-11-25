@@ -14,7 +14,7 @@ This rule reflects the schema in `db/schema.ts`. If the schema changes, update t
 - `board_x_user` — junction table; **this is the board-sharing mechanism**. A row means "this user has access to this board." Composite PK `(user_id, board)`.
 - `tag` — a label scoped to a `board` (title + color).
 - `state` — a column scoped to a `board` (e.g. "To Do", "In Progress", "Done"). `title` is unique per board. `value` is the integer column order and is unique per board (`unique("state_board_title")`, `unique("state_board_value")`).
-- `task` — belongs to a `board` and a `state`, authored by a `user`. `priority` is an integer used to order tasks within a column.
+- `task` — belongs to a `board` and a `state`, authored by a `user`. `priority` is an integer used to order tasks within a column. `assignee` is a nullable reference to `user`.
 - `task_x_tag` — junction table between `task` and `tag`.
 - `comment` — belongs to a `task`, authored by a `user`.
 
@@ -30,6 +30,7 @@ erDiagram
   board ||--o{ task : contains
   state ||--o{ task : holds
   user ||--o{ task : "authors (set default on delete)"
+  user ||--o{ task : "assigned (set null on delete)"
   task ||--o{ taskXTag : tagged
   tag ||--o{ taskXTag : tagged
   task ||--o{ comment : has
@@ -45,6 +46,8 @@ erDiagram
    - Deleting a `user` row **reassigns** their boards, tasks, and comments to `deleted_user` — it does **not** delete that content and is **not** blocked by it.
    - By contrast, `board_x_user.user_id` is `onDelete: cascade` — a deleted user's board memberships/shares are simply removed.
    - **Do not assume symmetry between these two behaviors.** Membership disappears; authorship is reattributed.
+   - `task.assignee` is nullable and uses `onDelete: "set null"`. Deleting a user clears that assignment. It does not move the assignee to `deleted_user`.
+   - Losing a board membership does not delete the task. `revokeBoardShare` and `leaveBoard` set `task.assignee` to `deleted_user` (`id` 0) for that user's tasks on that board.
 5. **Implications for features:**
    - A "delete account" feature can rely on the database reassigning ownership automatically — no manual cleanup of boards/tasks/comments is needed.
    - Any UI or query that displays an author must handle the `deleted_user` sentinel gracefully (e.g., render as "Deleted user" rather than leaking `id: 0` or crashing on a missing user).

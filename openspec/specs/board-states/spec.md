@@ -7,11 +7,11 @@ Shows a board's states as ordered columns and lets the author add a state from t
 ## Requirements
 
 ### Requirement: State columns
-The area under the board header SHALL show one column for each state of that board, ordered by ascending integer value. Each column SHALL show that state's title at the top and SHALL have the same fixed width. A column SHALL NOT grow or shrink to fill the row. The column body SHALL show no tasks and no tags.
+The area under the board header SHALL show one column for each state of that board, ordered by ascending integer value. Each column SHALL show that state's title at the top and SHALL have the same fixed width. A column SHALL NOT grow or shrink to fill the row. The column body SHALL show that state's tasks, as specified by board-tasks, and SHALL NOT show tags.
 
 #### Scenario: Columns follow value
 - **WHEN** a signed-in user opens an accessible board whose states have values 1 and 2
-- **THEN** the column titled with value 1 is left of the column titled with value 2, each title is at the top of its column, and neither column shows a task or a tag
+- **THEN** the column titled with value 1 is left of the column titled with value 2, each title is at the top of its column, and neither column shows a tag
 
 #### Scenario: No states
 - **WHEN** a signed-in user opens an accessible board that has no states

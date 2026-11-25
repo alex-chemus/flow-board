@@ -28,6 +28,12 @@
     <component id="stateTable" type="feature" file="db/schema.ts#state" />
     <component id="boardStateActions" type="feature" file="app/actions/states.ts" />
     <component id="editStatesControl" type="feature" file="components/edit-states-control.tsx" />
+    <component id="taskTable" type="feature" file="db/schema.ts#task" />
+    <component id="taskActions" type="feature" file="app/actions/tasks.ts" />
+    <component id="taskBoard" type="feature" file="components/task-board/index.tsx" />
+    <component id="taskForm" type="feature" file="components/task-form-dialog.tsx" />
+    <component id="taskView" type="feature" file="components/task-view-dialog.tsx" />
+    <component id="taskRoutes" type="feature" file="app/(app)/boards/[boardId]/tasks" />
   </components>
 
   <connections>
@@ -71,6 +77,15 @@
     <connection from="editStatesControl" to="boardStateActions" kind="depends-on" />
     <connection from="boardStateActions" to="stateTable" kind="reads-from" />
     <connection from="boardAccess" to="stateTable" kind="reads-from" />
+    <connection from="boardAccess" to="taskTable" kind="reads-from" />
+    <connection from="taskActions" to="boardAccess" kind="depends-on" />
+    <connection from="taskActions" to="taskTable" kind="reads-from" />
+    <connection from="taskActions" to="taskTable" kind="writes-to" />
+    <connection from="taskBoard" to="taskActions" kind="depends-on" />
+    <connection from="taskForm" to="taskActions" kind="depends-on" />
+    <connection from="taskView" to="taskActions" kind="depends-on" />
+    <connection from="taskRoutes" to="boardAccess" kind="depends-on" />
+    <connection from="boardActions" to="taskTable" kind="writes-to" />
   </connections>
 
   <decisions>
@@ -179,5 +194,15 @@
       date="2026-11-24"
       summary="Reordering rewrites state.value to 1..n in one statement inside the author transaction"
       rationale="state_board_value is checked row by row, so the statement first sets value to -id and then assigns 1..n. See design.md (reorder-board-states) Decision 2." />
+    <decision
+      id="d-board-tasks-1"
+      date="2026-11-24"
+      summary="task.assignee is nullable and becomes null when the user account is deleted"
+      rationale="Assignee is not authorship. on delete set null clears the assignment so the card shows Не назначен, while author stays on deleted_user. See design.md (add-board-tasks) Decision 1." />
+    <decision
+      id="d-board-tasks-2"
+      date="2026-11-24"
+      summary="revokeBoardShare and leaveBoard set that user's assignments on the board to deleted_user in the same transaction"
+      rationale="Losing membership is not account deletion. The task stays, and the assignee becomes the deleted_user row so the card no longer shows the former username. See design.md (add-board-tasks) Decision 5." />
   </decisions>
 </project-graph>

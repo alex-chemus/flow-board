@@ -8,9 +8,7 @@ import { hasPassword, verifyPassword } from "@/lib/password";
 import { validatePasswordStrength } from "@/lib/password-policy";
 import { createSession, deleteSession } from "@/lib/dal";
 import { log } from "@/lib/log";
-
-// Matches db/schema.ts: username: varchar({ length: 20 })
-const USERNAME_MAX_LENGTH = 20;
+import { USERNAME_MAX_LENGTH } from "@/lib/constants/user";
 
 export type AuthFormState = { error: string } | undefined;
 

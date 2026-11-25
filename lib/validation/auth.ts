@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { USERNAME_MAX_LENGTH } from "@/lib/constants/user";
 
 /**
  * Client-side mirror of the password policy enforced authoritatively by
@@ -14,12 +15,14 @@ export const passwordPolicySchema = z
   .regex(/[A-Z]/, "Пароль должен содержать хотя бы одну заглавную букву")
   .regex(/[0-9]/, "Пароль должен содержать хотя бы одну цифру");
 
-// Matches db/schema.ts: username: varchar({ length: 20 })
 export const usernameSchema = z
   .string()
   .trim()
   .min(1, "Введите имя пользователя")
-  .max(20, "Имя пользователя должно быть не длиннее 20 символов");
+  .max(
+    USERNAME_MAX_LENGTH,
+    `Имя пользователя должно быть не длиннее ${USERNAME_MAX_LENGTH} символов`,
+  );
 
 export const loginFormSchema = z.object({
   username: z.string().trim().min(1, "Введите имя пользователя"),

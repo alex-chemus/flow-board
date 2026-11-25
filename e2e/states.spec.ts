@@ -60,12 +60,12 @@ test("author adds states and a member sees the same columns", async ({ page, bro
   await page.getByTestId("add-state-title").fill("Сделать");
   await page.getByTestId("add-state-submit").click();
   await expect(dialog).toHaveCount(0);
-  await expect(columns).toHaveText(["Сделать"]);
+  await expect(columns.locator("h2")).toHaveText(["Сделать"]);
 
   await page.getByTestId("add-state").click();
   await page.getByTestId("add-state-title").fill("В работе");
   await page.getByTestId("add-state-submit").click();
-  await expect(columns).toHaveText(["Сделать", "В работе"]);
+  await expect(columns.locator("h2")).toHaveText(["Сделать", "В работе"]);
 
   await page.getByTestId("add-state").click();
   await page.getByTestId("add-state-title").fill(" Сделать ");
@@ -73,7 +73,7 @@ test("author adds states and a member sees the same columns", async ({ page, bro
   await expect(page.getByTestId("add-state-title-error")).toHaveText(
     "Состояние с таким названием уже есть",
   );
-  await expect(columns).toHaveText(["Сделать", "В работе"]);
+  await expect(columns.locator("h2")).toHaveText(["Сделать", "В работе"]);
 
   await page.getByTestId("add-state-title").fill("Готово");
   await page.getByTestId("add-state-submit").click();
@@ -83,7 +83,7 @@ test("author adds states and a member sees the same columns", async ({ page, bro
   await page.getByTestId("add-state").click();
   await page.getByTestId("add-state-title").fill("Проверка");
   await page.getByTestId("add-state-title").press("Enter");
-  await expect(columns).toHaveText(["Сделать", "В работе", "Готово", "готово", "Проверка"]);
+  await expect(columns.locator("h2")).toHaveText(["Сделать", "В работе", "Готово", "готово", "Проверка"]);
 
   const strip = page.getByTestId("board-columns");
   const sidebar = page.getByTestId("sidebar");
@@ -104,7 +104,7 @@ test("author adds states and a member sees the same columns", async ({ page, bro
   const memberPage = await memberContext.newPage();
   await memberPage.goto(`/boards/${boardId}`);
   await expect(memberPage.getByTestId("add-state")).toHaveCount(0);
-  await expect(memberPage.getByTestId("board-column")).toHaveText([
+  await expect(memberPage.getByTestId("board-column").locator("h2")).toHaveText([
     "Сделать",
     "В работе",
     "Готово",
@@ -148,12 +148,12 @@ test("author reorders columns and a member sees the new order", async ({ page, b
   await plus.click();
   await page.getByTestId("add-state-title").fill("Готово");
   await page.getByTestId("add-state-submit").click();
-  await expect(columns).toHaveText(["Сделать", "Готово"]);
+  await expect(columns.locator("h2")).toHaveText(["Сделать", "Готово"]);
 
   await pencil.click();
   await expect(dialog.getByTestId("edit-states-row")).toHaveText(["Сделать", "Готово"]);
   await expect(dialog.getByTestId("edit-states-handle")).toHaveCount(2);
-  await expect(columns).toHaveText(["Сделать", "Готово"]);
+  await expect(columns.locator("h2")).toHaveText(["Сделать", "Готово"]);
 
   const title = dialog.getByTestId("edit-states-row").filter({ hasText: "Готово" }).getByText("Готово", { exact: true });
   const titleBox = await title.boundingBox();
@@ -176,38 +176,38 @@ test("author reorders columns and a member sees the new order", async ({ page, b
 
   await dragRowBefore(page, "Готово", "Сделать");
   await expect(dialog.getByTestId("edit-states-row")).toHaveText(["Готово", "Сделать"]);
-  await expect(columns).toHaveText(["Сделать", "Готово"]);
+  await expect(columns.locator("h2")).toHaveText(["Сделать", "Готово"]);
   await dialog.getByTestId("edit-states-cancel").click();
   await expect(dialog).toHaveCount(0);
-  await expect(columns).toHaveText(["Сделать", "Готово"]);
+  await expect(columns.locator("h2")).toHaveText(["Сделать", "Готово"]);
 
   await pencil.click();
   await dragRowBefore(page, "Готово", "Сделать");
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
-  await expect(columns).toHaveText(["Сделать", "Готово"]);
+  await expect(columns.locator("h2")).toHaveText(["Сделать", "Готово"]);
 
   await pencil.click();
   await dialog.getByTestId("edit-states-save").click();
   await expect(dialog).toHaveCount(0);
-  await expect(columns).toHaveText(["Сделать", "Готово"]);
+  await expect(columns.locator("h2")).toHaveText(["Сделать", "Готово"]);
 
   await pencil.click();
   await dragRowBefore(page, "Готово", "Сделать");
   await dialog.getByTestId("edit-states-save").click();
   await expect(dialog).toHaveCount(0);
-  await expect(columns).toHaveText(["Готово", "Сделать"]);
+  await expect(columns.locator("h2")).toHaveText(["Готово", "Сделать"]);
 
   const memberContext = await browser.newContext();
   await signIn(memberContext, memberId);
   const memberPage = await memberContext.newPage();
   await memberPage.goto(`/boards/${boardId}`);
   await expect(memberPage.getByTestId("edit-states")).toHaveCount(0);
-  await expect(memberPage.getByTestId("board-column")).toHaveText(["Готово", "Сделать"]);
+  await expect(memberPage.getByTestId("board-column").locator("h2")).toHaveText(["Готово", "Сделать"]);
   await memberContext.close();
 
   await plus.click();
   await page.getByTestId("add-state-title").fill("Проверка");
   await page.getByTestId("add-state-submit").click();
-  await expect(columns).toHaveText(["Готово", "Сделать", "Проверка"]);
+  await expect(columns.locator("h2")).toHaveText(["Готово", "Сделать", "Проверка"]);
 });

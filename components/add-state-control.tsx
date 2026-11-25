@@ -14,7 +14,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { BLANK_TITLE, DUPLICATE_TITLE, NO_ACCESS } from "@/lib/constants/add-state";
+import { BLANK_TITLE, DUPLICATE_TITLE, NO_ACCESS } from "@/lib/constants/messages";
 
 export function AddStateControl({
   boardId,

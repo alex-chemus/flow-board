@@ -7,7 +7,8 @@ import { DELETED_USER_ID, board, state } from "@/db/schema";
 import { requireUser } from "@/lib/dal";
 import { boardAccessCheck } from "@/lib/board-access";
 import { ACTION_FAILED_MESSAGE } from "@/lib/action-error";
-import { BLANK_TITLE, DUPLICATE_TITLE, NO_ACCESS } from "@/lib/constants/add-state";
+import { BLANK_TITLE, DUPLICATE_TITLE, NO_ACCESS } from "@/lib/constants/messages";
+import type { ActionError } from "@/lib/interfaces/action-error";
 import { POSTGRES_INTEGER_MAX } from "@/lib/constants/postgres";
 import { log } from "@/lib/log";
 
@@ -15,7 +16,7 @@ const TITLE_CONSTRAINT = "state_board_title";
 
 export type AddBoardStateReason = "blank_title" | "duplicate_title" | "no_access" | "not_author";
 
-export type AddBoardStateResult = { error: string; reason: AddBoardStateReason } | undefined;
+export type AddBoardStateResult = ActionError<AddBoardStateReason> | undefined;
 
 type InsertOutcome =
   | { kind: "no_access" }
@@ -200,9 +201,7 @@ export async function addBoardState(
 
 export type ReorderBoardStatesReason = "no_access" | "not_author" | "stale_columns";
 
-export type ReorderBoardStatesResult =
-  | { error: string; reason: ReorderBoardStatesReason }
-  | undefined;
+export type ReorderBoardStatesResult = ActionError<ReorderBoardStatesReason> | undefined;
 
 type ReorderOutcome = { kind: "no_access" } | { kind: "not_author" } | { kind: "stale_columns" } | { kind: "reordered" };
 

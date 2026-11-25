@@ -4,21 +4,19 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { DELETED_USER_ID, board, board_x_user, user } from "@/db/schema";
+import { DELETED_USER_ID, board, board_x_user, task, user } from "@/db/schema";
 import { requireUser } from "@/lib/dal";
 import { boardAccessCheck } from "@/lib/board-access";
 import { log } from "@/lib/log";
-
-const USERNAME_MAX_LENGTH = 20;
+import { NO_ACCESS, USER_NOT_FOUND } from "@/lib/constants/messages";
+import { USERNAME_MAX_LENGTH } from "@/lib/constants/user";
+import type { ActionError } from "@/lib/interfaces/action-error";
 
 export type BoardActionState = { error: string } | undefined;
 
 type ShareUsernameLookup =
   | { userId: number; username: string }
-  | { error: string; reason: string };
-
-const NOT_FOUND = "Пользователь не найден";
-const NO_ACCESS = "Нет доступа";
+  | ActionError<string>;
 
 function isUniqueViolation(error: unknown): boolean {
   return postgresCode(error) === "23505";
@@ -189,7 +187,7 @@ export async function lookupShareUsername(rawUsername: string): Promise<ShareUse
   }
 
   if (username.length > USERNAME_MAX_LENGTH) {
-    return rejectLookup("unknown_user", NOT_FOUND);
+    return rejectLookup("unknown_user", USER_NOT_FOUND);
   }
 
   const matches = await db
@@ -200,7 +198,7 @@ export async function lookupShareUsername(rawUsername: string): Promise<ShareUse
   const target = matches[0];
 
   if (!target || target.id === DELETED_USER_ID) {
-    return rejectLookup("unknown_user", NOT_FOUND);
+    return rejectLookup("unknown_user", USER_NOT_FOUND);
   }
 
   if (target.id === userId) {
@@ -345,7 +343,7 @@ export async function createBoard(
         namesAuthor
           ? "Этот пользователь уже автор доски"
           : resolved.userId === DELETED_USER_ID
-            ? NOT_FOUND
+            ? USER_NOT_FOUND
             : "Уже есть доступ",
       );
     }
@@ -381,7 +379,7 @@ export async function createBoard(
   } catch (error) {
     if (error instanceof MemberMissingError) {
       log("ERROR", "createBoard", { userId, reason: "member_missing" });
-      return rejectCreate("member_missing", NOT_FOUND);
+      return rejectCreate("member_missing", USER_NOT_FOUND);
     }
     log("ERROR", "createBoard", { userId, reason: "insert_failed" });
     throw error;
@@ -411,9 +409,14 @@ export async function createBoard(
  * PRECONDITIONS: Caller is authenticated.
  * POSTCONDITIONS: If the caller is the author, deletes that member's board_x_user row
  *          when it exists. Does not delete the board, tasks, tags, states, comments, or
- *          other memberships. A missing membership leaves the board unchanged.
- * INVARIANTS: Only the author can revoke. Revoke never deletes board content.
- * SIDE_EFFECTS: Deletes at most one board_x_user row.
+ *          other memberships. When a membership row is actually deleted, the same
+ *          transaction sets task.assignee to DELETED_USER_ID for tasks on that board whose
+ *          assignee is that user. A missing membership leaves the board unchanged and
+ *          writes no assignee change.
+ * INVARIANTS: Only the author can revoke. Revoke never deletes board content. Tasks,
+ *          columns, and comments are not deleted. Other users' assignments are not changed.
+ * SIDE_EFFECTS: Deletes at most one board_x_user row and, when that row is deleted, sets
+ *          matching task assignees to DELETED_USER_ID, or no writes.
  * FORBIDDEN_CHANGES: Do not cascade-delete the board's own content when a share is removed.
  */
 export async function revokeBoardShare(
@@ -434,9 +437,19 @@ export async function revokeBoardShare(
     return reject("revokeBoardShare", userId, boardId, "not_author", NO_ACCESS);
   }
 
-  await db
-    .delete(board_x_user)
-    .where(and(eq(board_x_user.board, boardId), eq(board_x_user.user_id, memberUserId)));
+  await db.transaction(async (tx) => {
+    const removed = await tx
+      .delete(board_x_user)
+      .where(and(eq(board_x_user.board, boardId), eq(board_x_user.user_id, memberUserId)))
+      .returning({ userId: board_x_user.user_id });
+    if (removed.length === 0) {
+      return;
+    }
+    await tx
+      .update(task)
+      .set({ assignee: DELETED_USER_ID })
+      .where(and(eq(task.board, boardId), eq(task.assignee, memberUserId)));
+  });
 
   revalidatePath("/", "layout");
   log("DECISION", "revokeBoardShare", { userId, boardId, memberUserId, result: "revoked" });
@@ -451,9 +464,13 @@ export async function revokeBoardShare(
  * PRECONDITIONS: Caller is authenticated. The warning dialog has already been confirmed
  *          in the UI.
  * POSTCONDITIONS: If the caller has a board_x_user row and is not the author, that row
- *          is deleted. If the caller is the author or has no row, nothing is deleted.
- * INVARIANTS: Leave never deletes the board or another user's membership.
- * SIDE_EFFECTS: Deletes at most the caller's board_x_user row.
+ *          is deleted. When that row is deleted, the same transaction sets task.assignee
+ *          to DELETED_USER_ID for tasks on that board whose assignee is the caller. If the
+ *          caller is the author or has no row, nothing is deleted and no assignee changes.
+ * INVARIANTS: Leave never deletes the board or another user's membership. Tasks, columns,
+ *          and comments are not deleted. Other users' assignments are not changed.
+ * SIDE_EFFECTS: Deletes at most the caller's board_x_user row and, when that row is
+ *          deleted, sets matching task assignees to DELETED_USER_ID, or no writes.
  * FORBIDDEN_CHANGES: Do not offer leave as a way for the author to drop the board.
  */
 export async function leaveBoard(boardId: number): Promise<BoardActionState> {
@@ -471,10 +488,20 @@ export async function leaveBoard(boardId: number): Promise<BoardActionState> {
     return reject("leaveBoard", userId, boardId, "is_author", "Автор не может покинуть доску");
   }
 
-  const removed = await db
-    .delete(board_x_user)
-    .where(and(eq(board_x_user.user_id, userId), eq(board_x_user.board, boardId)))
-    .returning({ userId: board_x_user.user_id });
+  const removed = await db.transaction(async (tx) => {
+    const deleted = await tx
+      .delete(board_x_user)
+      .where(and(eq(board_x_user.user_id, userId), eq(board_x_user.board, boardId)))
+      .returning({ userId: board_x_user.user_id });
+    if (deleted.length === 0) {
+      return deleted;
+    }
+    await tx
+      .update(task)
+      .set({ assignee: DELETED_USER_ID })
+      .where(and(eq(task.board, boardId), eq(task.assignee, userId)));
+    return deleted;
+  });
 
   if (removed.length === 0) {
     return reject("leaveBoard", userId, boardId, "not_a_member", NO_ACCESS);
