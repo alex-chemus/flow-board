@@ -3,9 +3,11 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createTask, updateTask } from "@/app/actions/tasks";
-import type { BoardMember } from "@/lib/board-access";
+import type { BoardMember, BoardTag } from "@/lib/board-access";
 import { ACTION_FAILED_MESSAGE, rethrowNavigationError } from "@/lib/action-error";
 import { BLANK_TITLE, NO_ACCESS } from "@/lib/constants/messages";
+import { emptyTagEditorValue, toTagDraft, type TagEditorValue } from "@/lib/tags";
+import { TagEditor } from "@/components/task-tags/tag-editor";
 import { ActionAlert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,6 +40,8 @@ export function TaskFormDialog({
   initialDescription,
   initialAssigneeId,
   options,
+  initialTagIds,
+  tagCatalog,
 }: {
   mode: "create" | "edit";
   boardId: number;
@@ -47,11 +51,14 @@ export function TaskFormDialog({
   initialDescription: string;
   initialAssigneeId: number | null;
   options: BoardMember[];
+  initialTagIds: number[];
+  tagCatalog: BoardTag[];
 }) {
   const router = useRouter();
   const [title, setTitle] = useState(initialTitle);
   const [description, setDescription] = useState(initialDescription);
   const [assignee, setAssignee] = useState(assigneeValue(initialAssigneeId));
+  const [tags, setTags] = useState<TagEditorValue>(() => emptyTagEditorValue(initialTagIds));
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [alertError, setAlertError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -75,12 +82,13 @@ export function TaskFormDialog({
       return;
     }
     setFieldError(null);
+    const draft = toTagDraft(tagCatalog, tags);
     startTransition(async () => {
       try {
         const result =
           mode === "create"
-            ? await createTask(boardId, stateId ?? 0, title, description, assigneeId)
-            : await updateTask(boardId, taskId ?? 0, title, description, assigneeId);
+            ? await createTask(boardId, stateId ?? 0, title, description, assigneeId, draft)
+            : await updateTask(boardId, taskId ?? 0, title, description, assigneeId, draft);
         if (result?.error) {
           if (result.reason === "blank_title") {
             setFieldError(BLANK_TITLE);
@@ -106,7 +114,7 @@ export function TaskFormDialog({
         }
       }}
     >
-      <DialogContent data-testid="task-form" showCloseButton={false} className="sm:max-w-md">
+      <DialogContent data-testid="task-form" showCloseButton={false} className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{mode === "create" ? "Новая задача" : "Редактирование"}</DialogTitle>
         </DialogHeader>
@@ -116,7 +124,7 @@ export function TaskFormDialog({
             event.preventDefault();
             onSave();
           }}
-          className="flex flex-col gap-3"
+          className="@container flex flex-col gap-3"
         >
           <label className="flex flex-col gap-1">
             <span>Исполнитель</span>
@@ -161,17 +169,23 @@ export function TaskFormDialog({
               </p>
             )}
           </label>
-          <label className="flex flex-col gap-1">
-            <span>Описание</span>
-            <textarea
-              aria-label="Описание"
-              data-testid="task-description"
-              value={description}
-              rows={6}
-              onChange={(event) => setDescription(event.target.value)}
-              className="min-h-32 rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
-            />
-          </label>
+          <div className="grid gap-3 @[40rem]:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
+            <label className="flex flex-col gap-1">
+              <span>Описание</span>
+              <textarea
+                aria-label="Описание"
+                data-testid="task-description"
+                value={description}
+                rows={6}
+                onChange={(event) => setDescription(event.target.value)}
+                className="min-h-32 rounded border border-zinc-300 px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+              />
+            </label>
+            <div className="flex flex-col gap-1">
+              <span>Теги</span>
+              <TagEditor catalog={tagCatalog} value={tags} onChange={setTags} />
+            </div>
+          </div>
           {alertError && <ActionAlert message={alertError} />}
           <DialogFooter>
             <Button data-testid="task-cancel" type="button" variant="outline" onClick={close}>

@@ -3,16 +3,17 @@
 import { revalidatePath } from "next/cache";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { DELETED_USER_ID, board, board_x_user, state, task } from "@/db/schema";
+import { DELETED_USER_ID, board, board_x_user, state, tag, task, task_x_tag } from "@/db/schema";
 import { requireUser } from "@/lib/dal";
 import { boardAccessCheck } from "@/lib/board-access";
 import { ACTION_FAILED_MESSAGE } from "@/lib/action-error";
-import { BLANK_TITLE, NO_ACCESS } from "@/lib/constants/messages";
+import { BLANK_TITLE, DUPLICATE_TAG, NO_ACCESS } from "@/lib/constants/messages";
 import type { ActionError } from "@/lib/interfaces/action-error";
 import { POSTGRES_INTEGER_MAX } from "@/lib/constants/postgres";
 import { log } from "@/lib/log";
+import { isTagColor, type TagDraft } from "@/lib/tags";
 
-export type TaskActionReason = "no_access" | "blank_title" | "stale";
+export type TaskActionReason = "no_access" | "blank_title" | "stale" | "duplicate_tag";
 
 export type TaskActionResult = ActionError<TaskActionReason> | undefined;
 
@@ -101,12 +102,130 @@ async function assigneeAllowed(
   return members.length > 0;
 }
 
+type DbTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+type TagPlan = {
+  linkIds: number[];
+  toInsert: { title: string; color: string }[];
+  colorUpdates: { id: number; color: string }[];
+};
+
+function parseTagDraft(value: unknown): TagDraft | null {
+  if (value == null || typeof value !== "object") {
+    return null;
+  }
+  const draft = value as Partial<TagDraft>;
+  if (!Array.isArray(draft.selectedIds) || !Array.isArray(draft.newTags) || !Array.isArray(draft.colorUpdates)) {
+    return null;
+  }
+  if (!draft.selectedIds.every((id) => isEntityId(id))) {
+    return null;
+  }
+  if (
+    !draft.newTags.every(
+      (item) => item != null && typeof item.title === "string" && isTagColor(item.color),
+    )
+  ) {
+    return null;
+  }
+  if (
+    !draft.colorUpdates.every(
+      (item) => item != null && isEntityId(item.id) && isTagColor(item.color),
+    )
+  ) {
+    return null;
+  }
+  return {
+    selectedIds: draft.selectedIds,
+    newTags: draft.newTags.map((item) => ({ title: trimmedText(item.title), color: item.color })),
+    colorUpdates: draft.colorUpdates.map((item) => ({ id: item.id, color: item.color })),
+  };
+}
+
+// Reads only. Returns null when the draft names a tag that is not on this board.
+async function planTagDraft(
+  tx: Pick<typeof db, "select">,
+  boardId: number,
+  draft: TagDraft,
+): Promise<TagPlan | null> {
+  const catalog = await tx.select({ id: tag.id, title: tag.title }).from(tag).where(eq(tag.board, boardId));
+  const knownIds = new Set(catalog.map((row) => row.id));
+  if (!draft.selectedIds.every((id) => knownIds.has(id))) {
+    return null;
+  }
+  if (!draft.colorUpdates.every((item) => knownIds.has(item.id))) {
+    return null;
+  }
+
+  const idByTitle = new Map(catalog.map((row) => [row.title, row.id]));
+  const linkIds = new Set(draft.selectedIds);
+  const toInsert: { title: string; color: string }[] = [];
+  for (const item of draft.newTags) {
+    if (!item.title) {
+      continue;
+    }
+    const existing = idByTitle.get(item.title);
+    if (existing != null) {
+      linkIds.add(existing);
+      continue;
+    }
+    if (toInsert.some((pending) => pending.title === item.title)) {
+      continue;
+    }
+    toInsert.push({ title: item.title, color: item.color });
+  }
+  return { linkIds: [...linkIds], toInsert, colorUpdates: draft.colorUpdates };
+}
+
+// Writes the planned tag changes and replaces this task's links, inside the caller's transaction.
+async function writeTagDraft(tx: DbTx, boardId: number, taskId: number, plan: TagPlan): Promise<void> {
+  for (const update of plan.colorUpdates) {
+    await tx
+      .update(tag)
+      .set({ color: update.color })
+      .where(and(eq(tag.id, update.id), eq(tag.board, boardId)));
+  }
+
+  let insertedIds: number[] = [];
+  if (plan.toInsert.length > 0) {
+    const inserted = await tx
+      .insert(tag)
+      .values(plan.toInsert.map((item) => ({ title: item.title, color: item.color, board: boardId })))
+      .returning({ id: tag.id });
+    insertedIds = inserted.map((row) => row.id);
+  }
+
+  await tx.delete(task_x_tag).where(eq(task_x_tag.task, taskId));
+  const links = [...plan.linkIds, ...insertedIds];
+  if (links.length > 0) {
+    await tx.insert(task_x_tag).values(links.map((id) => ({ task: taskId, tag: id })));
+  }
+  log("DECISION", "writeTagDraft", {
+    boardId,
+    taskId,
+    linked: links.length,
+    created: insertedIds.length,
+    recolored: plan.colorUpdates.length,
+  });
+}
+
+function isTagTitleConflict(error: unknown): boolean {
+  if (error == null || typeof error !== "object") {
+    return false;
+  }
+  const detail = error as { code?: unknown; constraint?: unknown; cause?: unknown };
+  if (detail.code === "23505" && detail.constraint === "tag_board_title") {
+    return true;
+  }
+  return isTagTitleConflict(detail.cause);
+}
+
 // [ANCHOR:createTask]
 /**
  * CONTRACT: createTask
  * PURPOSE: Add one task to a column the caller may use.
  * PRECONDITIONS: The caller is authenticated. boardId, the state id, the title, the
- *          description, and the assignee are untrusted.
+ *          description, the assignee, and the tag draft are untrusted.
  * POSTCONDITIONS: Calls boardAccessCheck first. Returns «Нет доступа» when that check is
  *          false, when the caller is DELETED_USER_ID, or when the state is not on that
  *          board. Returns «Введите название» and writes nothing when the trimmed title is
@@ -116,12 +235,19 @@ async function assigneeAllowed(
  *          the board row, inserts one task with priority equal to the max priority in that
  *          state plus 1, or 1 when the state has no tasks, author equal to the caller, and
  *          description null when the trimmed description is empty. The task is then last in
- *          that column.
+ *          that column. The tag draft is then applied in the same transaction, after the
+ *          task insert. A draft that is malformed or names a tag not on that board returns
+ *          «Нет доступа» and writes nothing, including no task. A new title that matches a
+ *          tag on that board links that tag and does not create or recolor it. A new title
+ *          that the tag_board_title unique index rejects returns «Такой тег уже есть» and
+ *          writes nothing. Otherwise the task is linked to the selected and created tags.
  * INVARIANTS: Membership is enough, together with authorship of the board. The write does
- *          not update other tasks. priority stays unique on (board, state).
- * SIDE_EFFECTS: One insert, or no writes. Revalidates only after commit.
+ *          not update other tasks. priority stays unique on (board, state). The tag draft
+ *          is written only together with the task insert.
+ * SIDE_EFFECTS: One insert, the tag writes, or no writes. Revalidates only after commit.
  * FORBIDDEN_CHANGES: Do not weaken boardAccessCheck. Do not set author to anyone but the
- *          caller. Do not accept the sentinel as a new assignee.
+ *          caller. Do not accept the sentinel as a new assignee. Do not write tags outside
+ *          this transaction.
  */
 export async function createTask(
   boardId: number,
@@ -129,6 +255,7 @@ export async function createTask(
   rawTitle: string,
   rawDescription: string,
   assigneeId: number | null,
+  tags: TagDraft,
 ): Promise<TaskActionResult> {
   const session = await requireUser();
   const userId = session.userId;
@@ -149,6 +276,10 @@ export async function createTask(
   if (!isEntityId(stateId)) {
     return reject("createTask", userId, boardId, "no_access", NO_ACCESS);
   }
+  const tagDraft = parseTagDraft(tags);
+  if (!tagDraft) {
+    return reject("createTask", userId, boardId, "no_access", NO_ACCESS);
+  }
 
   const description = trimmedText(rawDescription);
   let outcome: { kind: "no_access" } | { kind: "created"; taskId: number };
@@ -167,6 +298,11 @@ export async function createTask(
 
       const accepted = await assigneeAllowed(tx, boardId, assigneeId, undefined);
       if (!accepted) {
+        return { kind: "no_access" };
+      }
+
+      const plan = await planTagDraft(tx, boardId, tagDraft);
+      if (!plan) {
         return { kind: "no_access" };
       }
 
@@ -196,9 +332,13 @@ export async function createTask(
       if (taskId == null) {
         throw new Error("task_insert_missing");
       }
+      await writeTagDraft(tx, boardId, taskId, plan);
       return { kind: "created", taskId };
     });
   } catch (error) {
+    if (isTagTitleConflict(error)) {
+      return reject("createTask", userId, boardId, "duplicate_tag", DUPLICATE_TAG);
+    }
     log("ERROR", "createTask", { userId, boardId, stateId, reason: "insert_failed" });
     throw error;
   }
@@ -216,20 +356,24 @@ export async function createTask(
 // [ANCHOR:updateTask]
 /**
  * CONTRACT: updateTask
- * PURPOSE: Change the title, description, and assignee of one task the caller may edit.
- * PRECONDITIONS: The caller is authenticated. The fields are untrusted. The task may belong
- *          to another board.
+ * PURPOSE: Change the title, description, assignee, and tags of one task the caller may edit.
+ * PRECONDITIONS: The caller is authenticated. The fields and the tag draft are untrusted.
+ *          The task may belong to another board.
  * POSTCONDITIONS: Calls boardAccessCheck first. Returns «Нет доступа» and writes nothing
  *          when that check is false, when the caller is DELETED_USER_ID, or when the task
  *          is not on that board. Returns «Введите название» and writes nothing when the
  *          trimmed title is empty. Accepts null, the board author when that author is not
  *          the sentinel, or a current member. Accepts DELETED_USER_ID only when the task's
  *          current assignee is already DELETED_USER_ID. Does not change state, priority, or
- *          author. Sets updated_at. On success the caller is sent back to the view by the
- *          client.
- * INVARIANTS: A save cannot move the task. A save cannot newly assign the sentinel.
- * SIDE_EFFECTS: One update of those fields, or no writes.
+ *          author. Applies the tag draft in the same transaction as the update, with the
+ *          rules of createTask. A rejected draft updates nothing and writes no tag. Sets
+ *          updated_at. On success the caller is sent back to the view by the client.
+ * INVARIANTS: A save cannot move the task. A save cannot newly assign the sentinel. A
+ *          color change is stored for every task on the board that uses that tag, including
+ *          a task this save unlinks.
+ * SIDE_EFFECTS: One update of those fields, the tag writes, or no writes.
  * FORBIDDEN_CHANGES: Do not change column or priority here. Do not weaken boardAccessCheck.
+ *          Do not write tags outside this transaction.
  */
 export async function updateTask(
   boardId: number,
@@ -237,6 +381,7 @@ export async function updateTask(
   rawTitle: string,
   rawDescription: string,
   assigneeId: number | null,
+  tags: TagDraft,
 ): Promise<TaskActionResult> {
   const session = await requireUser();
   const userId = session.userId;
@@ -252,6 +397,10 @@ export async function updateTask(
     return reject("updateTask", userId, boardId, "blank_title", BLANK_TITLE);
   }
   if (!isEntityId(taskId) || (assigneeId != null && !isId(assigneeId))) {
+    return reject("updateTask", userId, boardId, "no_access", NO_ACCESS);
+  }
+  const tagDraft = parseTagDraft(tags);
+  if (!tagDraft) {
     return reject("updateTask", userId, boardId, "no_access", NO_ACCESS);
   }
 
@@ -276,6 +425,11 @@ export async function updateTask(
         return { kind: "no_access" };
       }
 
+      const plan = await planTagDraft(tx, boardId, tagDraft);
+      if (!plan) {
+        return { kind: "no_access" };
+      }
+
       await tx
         .update(task)
         .set({
@@ -285,9 +439,13 @@ export async function updateTask(
           updated_at: new Date(),
         })
         .where(and(eq(task.id, taskId), eq(task.board, boardId)));
+      await writeTagDraft(tx, boardId, taskId, plan);
       return { kind: "updated" };
     });
   } catch (error) {
+    if (isTagTitleConflict(error)) {
+      return reject("updateTask", userId, boardId, "duplicate_tag", DUPLICATE_TAG);
+    }
     log("ERROR", "updateTask", { userId, boardId, taskId, reason: "update_failed" });
     throw error;
   }

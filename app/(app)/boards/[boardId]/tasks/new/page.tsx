@@ -1,6 +1,6 @@
 import { forbidden } from "next/navigation";
 import { TaskFormDialog } from "@/components/task-form-dialog";
-import { readAssigneeOptions, readBoardWithTasks } from "@/lib/board-access";
+import { readAssigneeOptions, readBoardTags, readBoardWithTasks } from "@/lib/board-access";
 import { requireUser } from "@/lib/dal";
 import { parseEntityId } from "@/lib/parse-id";
 
@@ -31,6 +31,11 @@ export default async function NewTaskPage({
     forbidden();
   }
 
+  const tagCatalog = await readBoardTags(session.userId, id);
+  if (!tagCatalog) {
+    forbidden();
+  }
+
   return (
     <TaskFormDialog
       mode="create"
@@ -40,6 +45,8 @@ export default async function NewTaskPage({
       initialDescription=""
       initialAssigneeId={choices.defaultAssigneeId}
       options={choices.options}
+      initialTagIds={[]}
+      tagCatalog={tagCatalog}
     />
   );
 }

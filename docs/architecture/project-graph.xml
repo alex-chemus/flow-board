@@ -34,6 +34,12 @@
     <component id="taskForm" type="feature" file="components/task-form-dialog.tsx" />
     <component id="taskView" type="feature" file="components/task-view-dialog.tsx" />
     <component id="taskRoutes" type="feature" file="app/(app)/boards/[boardId]/tasks" />
+    <component id="tagTable" type="feature" file="db/schema.ts#tag" />
+    <component id="taskTagTable" type="feature" file="db/schema.ts#task_x_tag" />
+    <component id="tagLib" type="module" file="lib/tags.ts" />
+    <component id="tagEditor" type="feature" file="components/task-tags/tag-editor.tsx" />
+    <component id="tagChip" type="feature" file="components/task-tags/tag-chip.tsx" />
+    <component id="tagLine" type="feature" file="components/task-tags/tag-line.tsx" />
   </components>
 
   <connections>
@@ -86,6 +92,19 @@
     <connection from="taskView" to="taskActions" kind="depends-on" />
     <connection from="taskRoutes" to="boardAccess" kind="depends-on" />
     <connection from="boardActions" to="taskTable" kind="writes-to" />
+    <connection from="boardAccess" to="tagTable" kind="reads-from" />
+    <connection from="boardAccess" to="taskTagTable" kind="reads-from" />
+    <connection from="taskActions" to="tagLib" kind="depends-on" />
+    <connection from="taskActions" to="tagTable" kind="reads-from" />
+    <connection from="taskActions" to="tagTable" kind="writes-to" />
+    <connection from="taskActions" to="taskTagTable" kind="writes-to" />
+    <connection from="taskForm" to="tagEditor" kind="depends-on" />
+    <connection from="taskForm" to="tagLib" kind="depends-on" />
+    <connection from="tagEditor" to="tagLib" kind="depends-on" />
+    <connection from="taskView" to="tagChip" kind="depends-on" />
+    <connection from="taskBoard" to="tagLine" kind="depends-on" />
+    <connection from="tagLine" to="tagChip" kind="depends-on" />
+    <connection from="tagLine" to="tagLib" kind="depends-on" />
   </connections>
 
   <decisions>
@@ -204,5 +223,15 @@
       date="2026-11-24"
       summary="revokeBoardShare and leaveBoard set that user's assignments on the board to deleted_user in the same transaction"
       rationale="Losing membership is not account deletion. The task stays, and the assignee becomes the deleted_user row so the card no longer shows the former username. See design.md (add-board-tasks) Decision 5." />
+    <decision
+      id="d-board-tags-1"
+      date="2026-11-25"
+      summary="A tag title is unique per board after trimming, compared case-sensitively, and its color is stored as hsl(H, 100%, 50%) with the chip background at 20% alpha"
+      rationale="tag_board_title makes a repeated title select the existing tag instead of creating a second one. Hue-only colors keep every tag fully saturated, and the database rejects other color strings. See openspec/changes/add-board-tags/design.md Decision 1." />
+    <decision
+      id="d-board-tags-2"
+      date="2026-11-25"
+      summary="A tag draft (new tags, color changes, and the task's tag set) is written only by createTask or updateTask, in the same transaction after boardAccessCheck; a rejected draft writes no task"
+      rationale="Cancel and dismiss must store nothing, so the form keeps the draft in memory. Checking every tag id against the board before any write keeps a foreign tag from linking. A color change applies to every task on the board that uses the tag. See openspec/changes/add-board-tags/design.md Decision 2." />
   </decisions>
 </project-graph>

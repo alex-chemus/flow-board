@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { DELETED_USER_ID, board, board_x_user, state, task, user } from "@/db/schema";
+import { DELETED_USER_ID, board, board_x_user, state, tag, task, task_x_tag, user } from "@/db/schema";
 import { log } from "@/lib/log";
 
 export type BoardMember = {
@@ -287,11 +287,18 @@ export async function readBoardStates(
 }
 // [/ANCHOR:readBoardStates]
 
+export type BoardTag = {
+  id: number;
+  title: string;
+  color: string;
+};
+
 export type BoardTaskCard = {
   id: number;
   title: string;
   assigneeId: number | null;
   assigneeUsername: string | null;
+  tags: BoardTag[];
 };
 
 export type BoardColumnWithTasks = {
@@ -315,6 +322,7 @@ export type TaskDetail = {
   assigneeId: number | null;
   assigneeUsername: string | null;
   canDelete: boolean;
+  tags: BoardTag[];
 };
 
 export type AssigneeChoices = {
@@ -331,9 +339,10 @@ export type AssigneeChoices = {
  * POSTCONDITIONS: Calls boardAccessCheck first. Returns null when that check is false and
  *          does not return tasks. Otherwise returns { isAuthor, states }. states is ordered
  *          by value ascending. Each state includes tasks ordered by priority ascending, each
- *          { id, title, assigneeId, assigneeUsername }. assigneeUsername is null when
- *          assignee is null. isAuthor is true only when board.author is userId and userId
- *          is not DELETED_USER_ID.
+ *          { id, title, assigneeId, assigneeUsername, tags }. assigneeUsername is null when
+ *          assignee is null. tags is { id, title, color }[] of that task's tags on this
+ *          board, ordered by tag.id ascending, empty when none. isAuthor is true only when
+ *          board.author is userId and userId is not DELETED_USER_ID.
  * INVARIANTS: Never returns tasks when boardAccessCheck is false. Never grants access
  *          itself. Does not change readBoardStates.
  * SIDE_EFFECTS: None.
@@ -385,6 +394,21 @@ export async function readBoardWithTasks(
     .where(eq(task.board, boardId))
     .orderBy(asc(task.priority), asc(task.id));
 
+  const tagRows = await db
+    .select({ taskId: task_x_tag.task, id: tag.id, title: tag.title, color: tag.color })
+    .from(task_x_tag)
+    .innerJoin(tag, eq(tag.id, task_x_tag.tag))
+    .innerJoin(task, eq(task.id, task_x_tag.task))
+    .where(and(eq(task.board, boardId), eq(tag.board, boardId)))
+    .orderBy(asc(tag.id));
+
+  const tagsByTask = new Map<number, BoardTag[]>();
+  for (const row of tagRows) {
+    const list = tagsByTask.get(row.taskId) ?? [];
+    list.push({ id: row.id, title: row.title, color: row.color });
+    tagsByTask.set(row.taskId, list);
+  }
+
   const tasksByState = new Map<number, BoardTaskCard[]>();
   for (const row of taskRows) {
     const list = tasksByState.get(row.stateId) ?? [];
@@ -393,6 +417,7 @@ export async function readBoardWithTasks(
       title: row.title,
       assigneeId: row.assigneeId,
       assigneeUsername: row.assigneeUsername,
+      tags: tagsByTask.get(row.id) ?? [],
     });
     tasksByState.set(row.stateId, list);
   }
@@ -416,9 +441,10 @@ export async function readBoardWithTasks(
  * PRECONDITIONS: userId, boardId, and taskId are numbers. The caller is authenticated.
  * POSTCONDITIONS: Calls boardAccessCheck first. Returns null when that check is false,
  *          when the task is missing, or when task.board is not boardId. Otherwise returns
- *          the title, description, state id, author id, assignee id, assignee username, and
- *          canDelete. canDelete is true only when userId is not DELETED_USER_ID and userId
- *          is task.author or task.assignee.
+ *          the title, description, state id, author id, assignee id, assignee username,
+ *          canDelete, and tags. canDelete is true only when userId is not DELETED_USER_ID
+ *          and userId is task.author or task.assignee. tags is { id, title, color }[] of
+ *          this task's tags on boardId, ordered by tag.id ascending, empty when none.
  * INVARIANTS: Never returns a task from another board. Never grants access itself.
  * SIDE_EFFECTS: None.
  * FORBIDDEN_CHANGES: Do not read the task before the access check. Do not treat board
@@ -460,6 +486,13 @@ export async function readTask(
     return null;
   }
 
+  const tagRows = await db
+    .select({ id: tag.id, title: tag.title, color: tag.color })
+    .from(task_x_tag)
+    .innerJoin(tag, eq(tag.id, task_x_tag.tag))
+    .where(and(eq(task_x_tag.task, taskId), eq(tag.board, boardId)))
+    .orderBy(asc(tag.id));
+
   const canDelete =
     userId !== DELETED_USER_ID && (userId === row.authorId || userId === row.assigneeId);
   log("DECISION", "readTask", { userId, boardId, taskId, reason: "allowed" });
@@ -473,6 +506,7 @@ export async function readTask(
     assigneeId: row.assigneeId,
     assigneeUsername: row.assigneeUsername,
     canDelete,
+    tags: tagRows.map((item) => ({ id: item.id, title: item.title, color: item.color })),
   };
 }
 // [/ANCHOR:readTask]
@@ -569,3 +603,39 @@ export async function readAssigneeOptions(
   };
 }
 // [/ANCHOR:readAssigneeOptions]
+
+// [ANCHOR:readBoardTags]
+/**
+ * CONTRACT: readBoardTags
+ * PURPOSE: Return the tag catalog of one board the caller may see.
+ * PRECONDITIONS: userId and boardId are numbers. The caller is authenticated. The board
+ *          may or may not exist.
+ * POSTCONDITIONS: Calls boardAccessCheck first. Returns null when that check is false and
+ *          does not return tags. Otherwise returns { id, title, color }[] for that board
+ *          only, ordered by tag.id ascending.
+ * INVARIANTS: Never returns a tag from another board. Never grants access itself.
+ * SIDE_EFFECTS: None.
+ * FORBIDDEN_CHANGES: Do not read tags before the access check. Do not weaken
+ *          boardAccessCheck.
+ */
+export async function readBoardTags(userId: number, boardId: number): Promise<BoardTag[] | null> {
+  log("ENTRY", "readBoardTags", { userId, boardId });
+
+  const allowed = await boardAccessCheck(userId, boardId);
+  if (!allowed) {
+    log("DECISION", "readBoardTags", { userId, boardId, reason: "denied" });
+    log("EXIT", "readBoardTags", { userId, boardId, reason: "denied" });
+    return null;
+  }
+
+  const tags = await db
+    .select({ id: tag.id, title: tag.title, color: tag.color })
+    .from(tag)
+    .where(eq(tag.board, boardId))
+    .orderBy(asc(tag.id));
+
+  log("DECISION", "readBoardTags", { userId, boardId, reason: "allowed" });
+  log("EXIT", "readBoardTags", { userId, boardId, reason: "allowed", count: tags.length });
+  return tags;
+}
+// [/ANCHOR:readBoardTags]

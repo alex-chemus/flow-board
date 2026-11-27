@@ -12,7 +12,7 @@ This rule reflects the schema in `db/schema.ts`. If the schema changes, update t
 - `user` — `id`, `username` (unique), `password` (hashed via `lib/password.ts`).
 - `board` — a Kanban board. `author` references `user`.
 - `board_x_user` — junction table; **this is the board-sharing mechanism**. A row means "this user has access to this board." Composite PK `(user_id, board)`.
-- `tag` — a label scoped to a `board` (title + color).
+- `tag` — a label scoped to a `board` (title + color). `title` is unique per `board` (`unique("tag_board_title")`), compared case-sensitively after trimming. `color` is stored as `hsl(H, 100%, 50%)`.
 - `state` — a column scoped to a `board` (e.g. "To Do", "In Progress", "Done"). `title` is unique per board. `value` is the integer column order and is unique per board (`unique("state_board_title")`, `unique("state_board_value")`).
 - `task` — belongs to a `board` and a `state`, authored by a `user`. `priority` is an integer used to order tasks within a column. `assignee` is a nullable reference to `user`.
 - `task_x_tag` — junction table between `task` and `tag`.

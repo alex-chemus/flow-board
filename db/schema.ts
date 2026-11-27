@@ -39,14 +39,18 @@ export const board_x_user = pgTable(
   (table) => [primaryKey({ columns: [table.user_id, table.board] })],
 );
 
-export const tag = pgTable("tag", {
-  id: integer().primaryKey().generatedAlwaysAsIdentity(),
-  title: varchar().notNull(),
-  color: varchar().notNull(),
-  board: integer()
-    .notNull()
-    .references(() => board.id, { onDelete: "cascade" }),
-});
+export const tag = pgTable(
+  "tag",
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    title: varchar().notNull(),
+    color: varchar().notNull(),
+    board: integer()
+      .notNull()
+      .references(() => board.id, { onDelete: "cascade" }),
+  },
+  (table) => [unique("tag_board_title").on(table.board, table.title)],
+);
 
 export const state = pgTable(
   "state",
