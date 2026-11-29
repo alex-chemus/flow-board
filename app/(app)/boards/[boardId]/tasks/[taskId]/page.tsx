@@ -1,6 +1,6 @@
 import { forbidden } from "next/navigation";
 import { TaskViewDialog } from "@/components/task-view-dialog";
-import { readTask } from "@/lib/board-access";
+import { readTask, readTaskComments } from "@/lib/board-access";
 import { requireUser } from "@/lib/dal";
 import { parseEntityId } from "@/lib/parse-id";
 
@@ -22,5 +22,10 @@ export default async function TaskViewPage({
     forbidden();
   }
 
-  return <TaskViewDialog boardId={id} task={detail} />;
+  const comments = await readTaskComments(session.userId, id, task);
+  if (!comments) {
+    forbidden();
+  }
+
+  return <TaskViewDialog boardId={id} task={detail} comments={comments} />;
 }

@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { DELETED_USER_ID, board, board_x_user, state, tag, task, task_x_tag, user } from "@/db/schema";
+import { DELETED_USER_ID, board, board_x_user, comment, state, tag, task, task_x_tag, user } from "@/db/schema";
 import { log } from "@/lib/log";
 
 export type BoardMember = {
@@ -510,6 +510,82 @@ export async function readTask(
   };
 }
 // [/ANCHOR:readTask]
+
+export type TaskComment = {
+  id: number;
+  text: string;
+  authorId: number;
+  authorUsername: string;
+  canModify: boolean;
+};
+
+// [ANCHOR:readTaskComments]
+/**
+ * CONTRACT: readTaskComments
+ * PURPOSE: Return the comments on one task the caller may see.
+ * PRECONDITIONS: userId, boardId, and taskId are numbers. The caller is authenticated. The
+ *          task may or may not exist.
+ * POSTCONDITIONS: Calls boardAccessCheck first. Returns null when that check is false, when
+ *          the task is missing, or when task.board is not boardId, and does not return
+ *          comments. Otherwise returns that task's comments ordered by created_at descending,
+ *          then id descending. Each item is { id, text, authorId, authorUsername, canModify }.
+ *          canModify is true only when userId is not DELETED_USER_ID and userId is
+ *          comment.author. authorUsername is that author's username, including deleted_user.
+ * INVARIANTS: Never grants access itself. Never returns a comment from another task. Board
+ *          authorship does not set canModify.
+ * SIDE_EFFECTS: None.
+ * FORBIDDEN_CHANGES: Do not read comments before the access check. Do not fold this into
+ *          readTask. Do not weaken boardAccessCheck.
+ */
+export async function readTaskComments(
+  userId: number,
+  boardId: number,
+  taskId: number,
+): Promise<TaskComment[] | null> {
+  log("ENTRY", "readTaskComments", { userId, boardId, taskId });
+
+  const allowed = await boardAccessCheck(userId, boardId);
+  if (!allowed) {
+    log("DECISION", "readTaskComments", { userId, boardId, taskId, reason: "denied" });
+    log("EXIT", "readTaskComments", { userId, boardId, taskId, reason: "denied" });
+    return null;
+  }
+
+  const taskRows = await db
+    .select({ boardId: task.board })
+    .from(task)
+    .where(eq(task.id, taskId))
+    .limit(1);
+  const found = taskRows[0];
+  if (!found || found.boardId !== boardId) {
+    log("DECISION", "readTaskComments", { userId, boardId, taskId, reason: "missing_task" });
+    log("EXIT", "readTaskComments", { userId, boardId, taskId, reason: "missing_task" });
+    return null;
+  }
+
+  const rows = await db
+    .select({
+      id: comment.id,
+      text: comment.text,
+      authorId: comment.author,
+      authorUsername: user.username,
+    })
+    .from(comment)
+    .innerJoin(user, eq(user.id, comment.author))
+    .where(eq(comment.task, taskId))
+    .orderBy(desc(comment.created_at), desc(comment.id));
+
+  log("DECISION", "readTaskComments", { userId, boardId, taskId, reason: "allowed", count: rows.length });
+  log("EXIT", "readTaskComments", { userId, boardId, taskId, reason: "allowed" });
+  return rows.map((row) => ({
+    id: row.id,
+    text: row.text,
+    authorId: row.authorId,
+    authorUsername: row.authorUsername,
+    canModify: userId !== DELETED_USER_ID && userId === row.authorId,
+  }));
+}
+// [/ANCHOR:readTaskComments]
 
 // [ANCHOR:readAssigneeOptions]
 /**

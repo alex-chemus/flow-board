@@ -105,3 +105,49 @@ export async function expiredCookie(userIdValue: number) {
 export function boardRow(page: Page, kind: "owned-board" | "shared-board", title: string) {
   return page.getByTestId(kind).filter({ hasText: title });
 }
+
+export async function insertState(boardId: number, title: string, value: number) {
+  return withDb(async (client) => {
+    const result = await client.query<{ id: number }>(
+      `INSERT INTO "state" (title, value, board) VALUES ($1, $2, $3) RETURNING id`,
+      [title, value, boardId],
+    );
+    return result.rows[0].id;
+  });
+}
+
+export async function insertTask(
+  boardId: number,
+  stateId: number,
+  authorId: number,
+  title: string,
+  priority: number,
+) {
+  return withDb(async (client) => {
+    const result = await client.query<{ id: number }>(
+      `INSERT INTO "task" (title, priority, board, state, author) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+      [title, priority, boardId, stateId, authorId],
+    );
+    return result.rows[0].id;
+  });
+}
+
+export async function insertComment(taskId: number, authorId: number, text: string) {
+  return withDb(async (client) => {
+    const result = await client.query<{ id: number }>(
+      `INSERT INTO "comment" (text, task, author) VALUES ($1, $2, $3) RETURNING id`,
+      [text, taskId, authorId],
+    );
+    return result.rows[0].id;
+  });
+}
+
+export async function commentCount(taskId: number) {
+  return withDb(async (client) => {
+    const result = await client.query<{ n: number }>(
+      `SELECT count(*)::int AS n FROM "comment" WHERE task = $1`,
+      [taskId],
+    );
+    return result.rows[0].n;
+  });
+}
