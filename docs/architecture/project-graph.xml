@@ -3,20 +3,19 @@
   <components>
     <component id="passwordHashing" type="module" file="lib/password.ts" />
     <component id="passwordPolicy" type="module" file="lib/password-policy.ts" />
-    <component id="sessionCrypto" type="module" file="lib/session.ts" />
     <component id="dataAccessLayer" type="module" file="lib/dal.ts" />
-    <component id="structuredLogging" type="module" file="lib/log.ts" />
+    <component id="structuredLogging" type="module" file="lib/utils/log.ts" />
     <component id="userAuthActions" type="feature" file="app/actions/auth.ts" />
     <component id="routeProtection" type="module" file="proxy.ts" />
     <component id="userTable" type="feature" file="db/schema.ts#user" />
     <component id="clientAuthValidation" type="module" file="lib/validation/auth.ts" />
     <component id="registerUI" type="feature" file="app/register/page.tsx" />
     <component id="loginUI" type="feature" file="app/login/page.tsx" />
-    <component id="authStatusUI" type="feature" file="components/auth-status.tsx" />
-    <component id="colorTheme" type="feature" file="components/theme-select.tsx" />
+    <component id="authStatusUI" type="feature" file="widgets/auth-status/index.tsx" />
+    <component id="colorTheme" type="feature" file="widgets/theme-select/index.tsx" />
     <component id="boardAccess" type="module" file="lib/board-access.ts" />
-    <component id="boardSidebar" type="feature" file="components/board-sidebar/index.tsx" />
-    <component id="createBoardDialog" type="feature" file="components/board-sidebar/create-board-dialog.tsx" />
+    <component id="boardSidebar" type="feature" file="widgets/board-sidebar/index.tsx" />
+    <component id="createBoardDialog" type="feature" file="widgets/board-sidebar/create-board-dialog.tsx" />
     <component id="boardActions" type="feature" file="app/actions/boards.ts" />
     <component id="boardSharing" type="feature" file="db/schema.ts#board_x_user" />
     <component id="boardTable" type="feature" file="db/schema.ts#board" />
@@ -30,9 +29,9 @@
     <component id="editStatesControl" type="feature" file="components/edit-states-control.tsx" />
     <component id="taskTable" type="feature" file="db/schema.ts#task" />
     <component id="taskActions" type="feature" file="app/actions/tasks.ts" />
-    <component id="taskBoard" type="feature" file="components/task-board/index.tsx" />
-    <component id="taskForm" type="feature" file="components/task-form-dialog.tsx" />
-    <component id="taskView" type="feature" file="components/task-view-dialog.tsx" />
+    <component id="taskBoard" type="feature" file="widgets/task-board/index.tsx" />
+    <component id="taskForm" type="feature" file="widgets/task-form-dialog/index.tsx" />
+    <component id="taskView" type="feature" file="widgets/task-view-dialog/index.tsx" />
     <component id="taskRoutes" type="feature" file="app/(app)/boards/[boardId]/tasks" />
     <component id="tagTable" type="feature" file="db/schema.ts#tag" />
     <component id="taskTagTable" type="feature" file="db/schema.ts#task_x_tag" />
@@ -43,7 +42,7 @@
     <component id="commentTable" type="feature" file="db/schema.ts#comment" />
     <component id="taskCommentReads" type="module" file="lib/board-access.ts#readTaskComments" />
     <component id="taskCommentActions" type="feature" file="app/actions/comments.ts" />
-    <component id="taskCommentBlock" type="feature" file="components/task-comments/comment-block.tsx" />
+    <component id="taskCommentBlock" type="feature" file="widgets/task-comments/index.tsx" />
   </components>
 
   <connections>
@@ -52,9 +51,7 @@
     <connection from="userAuthActions" to="dataAccessLayer" kind="depends-on" />
     <connection from="userAuthActions" to="userTable" kind="writes-to" />
     <connection from="userAuthActions" to="userTable" kind="reads-from" />
-    <connection from="dataAccessLayer" to="sessionCrypto" kind="depends-on" />
     <connection from="dataAccessLayer" to="structuredLogging" kind="depends-on" />
-    <connection from="sessionCrypto" to="structuredLogging" kind="depends-on" />
     <connection from="registerUI" to="userAuthActions" kind="depends-on" />
     <connection from="registerUI" to="clientAuthValidation" kind="depends-on" />
     <connection from="loginUI" to="userAuthActions" kind="depends-on" />
@@ -132,8 +129,13 @@
     <decision
       id="d-user-auth-2"
       date="2026-10-29"
-      summary="jose is used for JWT signing/verification, isolated to lib/session.ts"
-      rationale="Built on Web Crypto, works in both Node and Edge runtimes, and is the session library Next.js's own authentication guide recommends. Verification lives only in lib/session.ts/lib/dal.ts, not in proxy.ts. See design.md (add-user-auth) Decision 2." />
+      summary="jose is used for JWT signing/verification, and that crypto lives in lib/dal.ts"
+      rationale="Built on Web Crypto, works in both Node and Edge runtimes, and is the session library Next.js's own authentication guide recommends. Verification lives only in lib/dal.ts (sessionCheck), not in proxy.ts. See design.md (add-user-auth) Decision 2 and d-session-into-dal." />
+    <decision
+      id="d-session-into-dal"
+      date="2026-12-01"
+      summary="Session token signing and verification live in lib/dal.ts; lib/session.ts is gone"
+      rationale="encryptSession and verifySessionToken had no callers outside the DAL. The cookie boundary and the sessionCheck anchor are the same module, so a separate crypto file only split one responsibility." />
     <decision
       id="d-user-auth-3"
       date="2026-10-29"
@@ -254,5 +256,10 @@
       date="2026-11-28"
       summary="Comments are read and written only from the task view. Only the comment author may edit or delete a comment, board authorship does not grant that, and the list is newest first"
       rationale="The create and edit forms and the card stay free of comments. readTaskComments is separate from readTask so the edit page never loads them. Each write checks boardAccessCheck and then the comment author in the same statement. See openspec/changes/add-task-comments/design.md Decisions 1, 2, and 4." />
+    <decision
+      id="d-ui-layers-1"
+      date="2026-12-01"
+      summary="Large components with their own logic live under widgets, one folder per widget exported from index; WarningDialog is shared custom UI in components"
+      rationale="components/ui stays atomic, components holds reusable custom UI, and widgets compose those layers. TaskViewDialog and the board sidebar both use WarningDialog, so it is not a private file of board-sidebar. A widget may import another widget only through its index." />
   </decisions>
 </project-graph>

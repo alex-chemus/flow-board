@@ -7,7 +7,7 @@ import { db } from "@/db";
 import { DELETED_USER_ID, board, board_x_user, task, user } from "@/db/schema";
 import { requireUser } from "@/lib/dal";
 import { boardAccessCheck } from "@/lib/board-access";
-import { log } from "@/lib/log";
+import { log } from "@/lib/utils";
 import { NO_ACCESS, USER_NOT_FOUND } from "@/lib/constants/messages";
 import { USERNAME_MAX_LENGTH } from "@/lib/constants/user";
 import type { ActionError } from "@/lib/interfaces/action-error";

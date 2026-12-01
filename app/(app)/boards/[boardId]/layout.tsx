@@ -1,14 +1,13 @@
 import type { ReactNode } from "react";
 import { forbidden } from "next/navigation";
-import { AddStateControl } from "@/components/add-state-control";
+import { AddStateControl } from "@/widgets/add-state-control";
 import { EditStatesControl } from "@/components/edit-states-control";
 import { ShellHeader } from "@/components/shell-header";
-import { TaskBoard } from "@/components/task-board";
+import { TaskBoard } from "@/widgets/task-board";
 import { TruncatedText } from "@/components/truncated-text";
 import { requireUser } from "@/lib/dal";
-import { boardLabel } from "@/lib/board-label";
+import { boardLabel, parseEntityId } from "@/lib/utils";
 import { readAccessibleBoard, readBoardWithTasks } from "@/lib/board-access";
-import { parseEntityId } from "@/lib/parse-id";
 
 export default async function BoardLayout({
   children,

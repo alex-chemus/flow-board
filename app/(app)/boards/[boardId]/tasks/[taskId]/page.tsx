@@ -1,8 +1,8 @@
 import { forbidden } from "next/navigation";
-import { TaskViewDialog } from "@/components/task-view-dialog";
+import { TaskViewDialog } from "@/widgets/task-view-dialog";
 import { readTask, readTaskComments } from "@/lib/board-access";
 import { requireUser } from "@/lib/dal";
-import { parseEntityId } from "@/lib/parse-id";
+import { parseEntityId } from "@/lib/utils";
 
 export default async function TaskViewPage({
   params,

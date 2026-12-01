@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import BoardSidebar from "@/components/board-sidebar";
+import BoardSidebar from "@/widgets/board-sidebar";
 import { requireUser } from "@/lib/dal";
 import { listVisibleBoards } from "@/lib/board-access";
 

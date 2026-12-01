@@ -4,10 +4,43 @@ import { startTransition, useActionState } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { register as registerAccount, type AuthFormState } from "@/app/actions/auth";
-import { ACTION_FAILED_MESSAGE, rethrowNavigationError } from "@/lib/action-error";
+import {
+  register as registerAccount,
+  type AuthFormState,
+} from "@/app/actions/auth";
+import {
+  ACTION_FAILED_MESSAGE,
+  rethrowNavigationError,
+} from "@/lib/action-error";
 import { ActionAlert } from "@/components/ui/alert";
-import { registerFormSchema } from "@/lib/validation/auth";
+import { USERNAME_MAX_LENGTH } from "@/lib/constants/user";
+import z from "zod";
+
+export const passwordPolicySchema = z
+  .string()
+  .min(8, "Пароль должен быть не короче 8 символов")
+  .regex(/[A-Z]/, "Пароль должен содержать хотя бы одну заглавную букву")
+  .regex(/[0-9]/, "Пароль должен содержать хотя бы одну цифру");
+
+export const usernameSchema = z
+  .string()
+  .trim()
+  .min(1, "Введите имя пользователя")
+  .max(
+    USERNAME_MAX_LENGTH,
+    `Имя пользователя должно быть не длиннее ${USERNAME_MAX_LENGTH} символов`,
+  );
+
+export const registerFormSchema = z
+  .object({
+    username: usernameSchema,
+    password: passwordPolicySchema,
+    confirmPassword: z.string().min(1, "Повторите пароль"),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: "Пароли не совпадают",
+    path: ["confirmPassword"],
+  });
 
 async function submitRegister(
   prev: AuthFormState,
@@ -22,7 +55,10 @@ async function submitRegister(
 }
 
 export default function RegisterPage() {
-  const [state, formAction, pending] = useActionState(submitRegister, undefined);
+  const [state, formAction, pending] = useActionState(
+    submitRegister,
+    undefined,
+  );
   const {
     register,
     handleSubmit,
@@ -68,7 +104,12 @@ export default function RegisterPage() {
             {...register("username")}
           />
           {errors.username?.message && (
-            <p data-testid="register-username-error" className="text-sm text-red-600">{errors.username.message}</p>
+            <p
+              data-testid="register-username-error"
+              className="text-sm text-red-600"
+            >
+              {errors.username.message}
+            </p>
           )}
         </div>
 
@@ -92,7 +133,12 @@ export default function RegisterPage() {
             Минимум 8 символов, включая одну заглавную букву и одну цифру.
           </p>
           {errors.password?.message && (
-            <p data-testid="register-password-error" className="text-sm text-red-600">{errors.password.message}</p>
+            <p
+              data-testid="register-password-error"
+              className="text-sm text-red-600"
+            >
+              {errors.password.message}
+            </p>
           )}
         </div>
 
@@ -107,7 +153,12 @@ export default function RegisterPage() {
             {...register("confirmPassword")}
           />
           {errors.confirmPassword?.message && (
-            <p data-testid="register-confirm-error" className="text-sm text-red-600">{errors.confirmPassword.message}</p>
+            <p
+              data-testid="register-confirm-error"
+              className="text-sm text-red-600"
+            >
+              {errors.confirmPassword.message}
+            </p>
           )}
         </div>
 

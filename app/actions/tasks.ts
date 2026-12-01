@@ -10,7 +10,7 @@ import { ACTION_FAILED_MESSAGE } from "@/lib/action-error";
 import { BLANK_TITLE, DUPLICATE_TAG, NO_ACCESS } from "@/lib/constants/messages";
 import type { ActionError } from "@/lib/interfaces/action-error";
 import { POSTGRES_INTEGER_MAX } from "@/lib/constants/postgres";
-import { log } from "@/lib/log";
+import { log } from "@/lib/utils";
 import { isTagColor, type TagDraft } from "@/lib/tags";
 
 export type TaskActionReason = "no_access" | "blank_title" | "stale" | "duplicate_tag";

@@ -17,7 +17,6 @@ import {
   rethrowNavigationError,
 } from "@/lib/action-error";
 import { BLANK_COMMENT } from "@/lib/constants/messages";
-import { commentFormSchema, type CommentForm } from "@/lib/validation/comment";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -25,8 +24,20 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import z from "zod";
 
-export function CommentBlock({
+/**
+ * Client-side check for the task comment field. The comment actions in
+ * app/actions/comments.ts trim and re-check the text on the server, which stays the
+ * boundary that can be trusted.
+ */
+const commentFormSchema = z.object({
+  text: z.string().trim().min(1, BLANK_COMMENT),
+});
+
+export type CommentForm = z.infer<typeof commentFormSchema>;
+
+export function TaskComments({
   boardId,
   taskId,
   comments,

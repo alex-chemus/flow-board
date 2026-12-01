@@ -1,7 +1,10 @@
 export const ACTION_FAILED_MESSAGE =
   "Не удалось выполнить действие. Попробуйте ещё раз.";
 
-const NAVIGATION_DIGEST_PREFIXES = ["NEXT_REDIRECT", "NEXT_HTTP_ERROR_FALLBACK"] as const;
+const NAVIGATION_DIGEST_PREFIXES = [
+  "NEXT_REDIRECT",
+  "NEXT_HTTP_ERROR_FALLBACK",
+] as const;
 
 export function rethrowNavigationError(error: unknown): void {
   if (typeof error !== "object" || error === null || !("digest" in error)) {

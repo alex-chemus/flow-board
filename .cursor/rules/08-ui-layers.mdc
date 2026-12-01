@@ -1,0 +1,14 @@
+---
+description: UI layers — components/ui, components, and widgets
+alwaysApply: true
+---
+
+# UI layers
+
+Imports point downward only.
+
+- `components/ui` — atomic controls (button, dialog, select). No app domain, and no imports from `components` or `widgets`.
+- `components` — custom UI without its own feature (`task-tags`, `truncated-text`, `warning-dialog`, `edit-states-control`). May import `components/ui` only.
+- `widgets/<kebab-name>/index.tsx` — a large component with its own logic. May import `components`, `components/ui`, and another widget only through that widget's `index`. Do not import another widget's private files.
+
+A new widget is a folder plus an `index` that exports it. Pages in `app/` compose widgets; widget logic does not go back into `components`.

@@ -1,8 +1,8 @@
 import { forbidden } from "next/navigation";
-import { TaskFormDialog } from "@/components/task-form-dialog";
+import { TaskFormDialog } from "@/widgets/task-form-dialog";
 import { readAssigneeOptions, readBoardTags, readTask } from "@/lib/board-access";
 import { requireUser } from "@/lib/dal";
-import { parseEntityId } from "@/lib/parse-id";
+import { parseEntityId } from "@/lib/utils";
 
 export default async function EditTaskPage({
   params,

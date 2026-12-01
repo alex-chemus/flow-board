@@ -4,10 +4,10 @@ import { useState } from "react";
 import type { OwnedBoard, SharedBoard } from "@/lib/board-access";
 import { Accordion } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
-import { BoardSection } from "@/components/board-sidebar/board-section";
-import { CreateBoardDialog } from "@/components/board-sidebar/create-board-dialog";
-import { OwnedBoardRow } from "@/components/board-sidebar/owned-board-row";
-import { SharedBoardRow } from "@/components/board-sidebar/shared-board-row";
+import { BoardSection } from "@/widgets/board-sidebar/board-section";
+import { CreateBoardDialog } from "@/widgets/board-sidebar/create-board-dialog";
+import { OwnedBoardRow } from "@/widgets/board-sidebar/owned-board-row";
+import { SharedBoardRow } from "@/widgets/board-sidebar/shared-board-row";
 
 export default function BoardSidebar({
   owned,

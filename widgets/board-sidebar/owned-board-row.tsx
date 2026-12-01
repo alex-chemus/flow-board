@@ -16,8 +16,7 @@ import {
   ACTION_FAILED_MESSAGE,
   rethrowNavigationError,
 } from "@/lib/action-error";
-import { boardLabel } from "@/lib/board-label";
-import { cn } from "@/lib/utils";
+import { boardLabel, cn } from "@/lib/utils";
 import { ActionAlert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -33,7 +32,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { WarningDialog } from "@/components/board-sidebar/warning-dialog";
+import { WarningDialog } from "@/components/warning-dialog";
 import { TruncatedText } from "@/components/truncated-text";
 
 type AddMemberForm = {

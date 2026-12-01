@@ -5,11 +5,22 @@ import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { login, type AuthFormState } from "@/app/actions/auth";
-import { ACTION_FAILED_MESSAGE, rethrowNavigationError } from "@/lib/action-error";
+import {
+  ACTION_FAILED_MESSAGE,
+  rethrowNavigationError,
+} from "@/lib/action-error";
 import { ActionAlert } from "@/components/ui/alert";
-import { loginFormSchema } from "@/lib/validation/auth";
+import z from "zod";
 
-async function submitLogin(prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+export const loginFormSchema = z.object({
+  username: z.string().trim().min(1, "Введите имя пользователя"),
+  password: z.string().min(1, "Введите пароль"),
+});
+
+async function submitLogin(
+  prev: AuthFormState,
+  formData: FormData,
+): Promise<AuthFormState> {
   try {
     return await login(prev, formData);
   } catch (error) {
@@ -61,7 +72,12 @@ export default function LoginPage() {
             {...register("username")}
           />
           {errors.username?.message && (
-            <p data-testid="login-username-error" className="text-sm text-red-600">{errors.username.message}</p>
+            <p
+              data-testid="login-username-error"
+              className="text-sm text-red-600"
+            >
+              {errors.username.message}
+            </p>
           )}
         </div>
 
@@ -76,7 +92,12 @@ export default function LoginPage() {
             {...register("password")}
           />
           {errors.password?.message && (
-            <p data-testid="login-password-error" className="text-sm text-red-600">{errors.password.message}</p>
+            <p
+              data-testid="login-password-error"
+              className="text-sm text-red-600"
+            >
+              {errors.password.message}
+            </p>
           )}
         </div>
 

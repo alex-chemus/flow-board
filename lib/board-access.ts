@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { DELETED_USER_ID, board, board_x_user, comment, state, tag, task, task_x_tag, user } from "@/db/schema";
-import { log } from "@/lib/log";
+import { log } from "@/lib/utils";
 
 export type BoardMember = {
   userId: number;

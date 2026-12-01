@@ -25,8 +25,8 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { WarningDialog } from "@/components/board-sidebar/warning-dialog";
-import { CommentBlock } from "@/components/task-comments/comment-block";
+import { WarningDialog } from "@/components/warning-dialog";
+import { TaskComments } from "@/widgets/task-comments";
 import { TagChipList } from "@/components/task-tags/tag-chip";
 import { Separator } from "./ui/separator";
 
@@ -190,7 +190,7 @@ export function TaskViewDialog({
             </div>
             <Separator />
             <p className="text-sm text-muted-foreground">Комментарии</p>
-            <CommentBlock
+            <TaskComments
               boardId={boardId}
               taskId={task.id}
               comments={comments}

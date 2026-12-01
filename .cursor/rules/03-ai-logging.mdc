@@ -45,4 +45,4 @@ log("EXIT", "boardAccessCheck", { userId, boardId, result: true });
 - Only log inside anchored blocks — do not scatter these structured logs through routine code, or they stop being a useful signal.
 - Never log raw passwords, password hashes, or session tokens, even in `ERROR` events (see `07-security-access-control.mdc`).
 - Prefer logging ids (`userId`, `boardId`, `taskId`) over full objects to avoid leaking unrelated fields.
-- If no `log` helper exists yet in the codebase, create one (e.g. `lib/log.ts`) rather than inlining ad-hoc `console.log` calls with a different shape per call site.
+- If no `log` helper exists yet in the codebase, create one (e.g. `lib/utils/log.ts`) rather than inlining ad-hoc `console.log` calls with a different shape per call site.

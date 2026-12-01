@@ -9,7 +9,7 @@ import { moveTasks, type TaskColumnOrder } from "@/app/actions/tasks";
 import type { BoardColumnWithTasks } from "@/lib/board-access";
 import { ACTION_FAILED_MESSAGE, rethrowNavigationError } from "@/lib/action-error";
 import { ActionAlert } from "@/components/ui/alert";
-import { TaskColumn } from "@/components/task-board/task-column";
+import { TaskColumn } from "@/widgets/task-board/task-column";
 
 const dragSensors = [
   PointerSensor.configure({

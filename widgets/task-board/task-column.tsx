@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useDroppable } from "@dnd-kit/react";
 import type { BoardColumnWithTasks } from "@/lib/board-access";
 import { TruncatedText } from "@/components/truncated-text";
-import { TaskCard } from "@/components/task-board/task-card";
+import { TaskCard } from "@/widgets/task-board/task-card";
 
 export function TaskColumn({
   boardId,

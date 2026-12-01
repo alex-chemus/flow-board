@@ -9,7 +9,7 @@ import { boardAccessCheck } from "@/lib/board-access";
 import { BLANK_COMMENT, NO_ACCESS } from "@/lib/constants/messages";
 import { POSTGRES_INTEGER_MAX } from "@/lib/constants/postgres";
 import type { ActionError } from "@/lib/interfaces/action-error";
-import { log } from "@/lib/log";
+import { log } from "@/lib/utils";
 
 export type CommentActionReason = "no_access" | "blank_text";
 

@@ -5,9 +5,8 @@ import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { user } from "@/db/schema";
 import { hasPassword, verifyPassword } from "@/lib/password";
-import { validatePasswordStrength } from "@/lib/password-policy";
 import { createSession, deleteSession } from "@/lib/dal";
-import { log } from "@/lib/log";
+import { log } from "@/lib/utils";
 import { USERNAME_MAX_LENGTH } from "@/lib/constants/user";
 
 export type AuthFormState = { error: string } | undefined;
@@ -19,6 +18,34 @@ function isUniqueViolation(error: unknown): boolean {
     "code" in error &&
     (error as { code?: unknown }).code === "23505"
   );
+}
+
+/**
+ * Password strength rules for registration (see specs/user-auth/spec.md,
+ * "Password Strength Validation"): at least 8 characters, at least one uppercase
+ * letter, and at least one digit. Pure function — no I/O, easy to unit-check.
+ */
+
+type PasswordValidationResult =
+  | { valid: true }
+  | { valid: false; errors: string[] };
+
+function validatePasswordStrength(
+  password: string,
+): PasswordValidationResult {
+  const errors: string[] = [];
+
+  if (password.length < 8) {
+    errors.push("Пароль должен быть не короче 8 символов.");
+  }
+  if (!/[A-Z]/.test(password)) {
+    errors.push("Пароль должен содержать хотя бы одну заглавную букву.");
+  }
+  if (!/[0-9]/.test(password)) {
+    errors.push("Пароль должен содержать хотя бы одну цифру.");
+  }
+
+  return errors.length === 0 ? { valid: true } : { valid: false, errors };
 }
 
 // [ANCHOR:register]
@@ -38,7 +65,7 @@ function isUniqueViolation(error: unknown): boolean {
  *          concurrent registrations for the same username (design.md Decision 6).
  * SIDE_EFFECTS: Writes one `user` row; calls lib/password.ts#hasPassword (argon2); sets
  *          the session cookie via lib/dal.ts#createSession.
- * FORBIDDEN_CHANGES: Never store or log the plaintext password (see lib/log.ts calls
+ * FORBIDDEN_CHANGES: Never store or log the plaintext password (see lib/utils/log.ts calls
  *          below — only `username` and outcome are logged). Never skip hasPassword() and
  *          store a raw password. Never treat the pre-check as sufficient for uniqueness —
  *          a unique-constraint violation (Postgres code 23505) on insert must still be
@@ -58,7 +85,10 @@ export async function register(
   const confirmPassword = String(formData.get("confirmPassword") ?? "");
 
   if (!username || username.length > USERNAME_MAX_LENGTH) {
-    log("DECISION", "register", { result: "rejected", reason: "invalid_username" });
+    log("DECISION", "register", {
+      result: "rejected",
+      reason: "invalid_username",
+    });
     log("EXIT", "register", { result: "rejected" });
     return {
       error: `Имя пользователя обязательно и должно быть не длиннее ${USERNAME_MAX_LENGTH} символов.`,
@@ -67,7 +97,11 @@ export async function register(
 
   const passwordCheck = validatePasswordStrength(password);
   if (!passwordCheck.valid) {
-    log("DECISION", "register", { username, result: "rejected", reason: "weak_password" });
+    log("DECISION", "register", {
+      username,
+      result: "rejected",
+      reason: "weak_password",
+    });
     log("EXIT", "register", { username, result: "rejected" });
     return { error: passwordCheck.errors.join(" ") };
   }
@@ -76,7 +110,11 @@ export async function register(
   // but Server Actions are untrusted public entry points and must not rely solely on
   // client-side validation having run.
   if (password !== confirmPassword) {
-    log("DECISION", "register", { username, result: "rejected", reason: "password_mismatch" });
+    log("DECISION", "register", {
+      username,
+      result: "rejected",
+      reason: "password_mismatch",
+    });
     log("EXIT", "register", { username, result: "rejected" });
     return { error: "Пароли не совпадают." };
   }
@@ -122,7 +160,11 @@ export async function register(
     throw error;
   }
 
-  log("DECISION", "register", { username, userId: newUserId, result: "created" });
+  log("DECISION", "register", {
+    username,
+    userId: newUserId,
+    result: "created",
+  });
   await createSession(newUserId);
   log("EXIT", "register", { username, userId: newUserId, result: "success" });
   redirect("/");
@@ -147,7 +189,7 @@ const GENERIC_LOGIN_ERROR = "Неверное имя пользователя и
  * FORBIDDEN_CHANGES: Never return a different error message for "unknown username" vs
  *          "wrong password" (that would allow username enumeration — see
  *          specs/user-auth/spec.md "Invalid credentials rejected"). Never log the
- *          plaintext password (see lib/log.ts calls below — only `username` and the
+ *          plaintext password (see lib/utils/log.ts calls below — only `username` and the
  *          outcome are logged).
  */
 export async function login(
@@ -165,11 +207,19 @@ export async function login(
     return { error: GENERIC_LOGIN_ERROR };
   }
 
-  const rows = await db.select().from(user).where(eq(user.username, username)).limit(1);
+  const rows = await db
+    .select()
+    .from(user)
+    .where(eq(user.username, username))
+    .limit(1);
   const existingUser = rows[0];
 
   if (!existingUser) {
-    log("DECISION", "login", { username, result: "rejected", reason: "unknown_username" });
+    log("DECISION", "login", {
+      username,
+      result: "rejected",
+      reason: "unknown_username",
+    });
     log("EXIT", "login", { username, result: "rejected" });
     return { error: GENERIC_LOGIN_ERROR };
   }
@@ -177,7 +227,11 @@ export async function login(
   const passwordMatches = await verifyPassword(password, existingUser.password);
 
   if (!passwordMatches) {
-    log("DECISION", "login", { username, result: "rejected", reason: "wrong_password" });
+    log("DECISION", "login", {
+      username,
+      result: "rejected",
+      reason: "wrong_password",
+    });
     log("EXIT", "login", { username, result: "rejected" });
     return { error: GENERIC_LOGIN_ERROR };
   }
@@ -188,7 +242,11 @@ export async function login(
     result: "authenticated",
   });
   await createSession(existingUser.id);
-  log("EXIT", "login", { username, userId: existingUser.id, result: "success" });
+  log("EXIT", "login", {
+    username,
+    userId: existingUser.id,
+    result: "success",
+  });
   redirect("/");
 }
 // [/ANCHOR:login]

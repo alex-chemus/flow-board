@@ -177,8 +177,18 @@ test("the main column scrolls without moving the sidebar", async ({ page }, info
     probe.style.minHeight = "3000px";
     main.appendChild(probe);
   });
+  await expect.poll(async () => {
+    return page.getByTestId("scroll-probe").evaluate((element) => {
+      const main = element.parentElement;
+      return main instanceof HTMLElement ? main.scrollHeight - main.clientHeight : 0;
+    });
+  }).toBeGreaterThan(0);
   await page.getByTestId("scroll-probe").evaluate((element) => {
-    element.scrollIntoView({ block: "end" });
+    const main = element.parentElement;
+    if (!(main instanceof HTMLElement)) {
+      throw new Error("Content column was not found.");
+    }
+    main.scrollTop = main.scrollHeight;
   });
   const after = await page.getByTestId("sidebar").boundingBox();
   expect(after).toEqual(before);
