@@ -74,7 +74,6 @@ export function OwnedBoardRow({
     defaultValues: { title: board.title ?? "" },
   });
 
-  // The menu returns focus to "⋯" as it closes. Waiting one frame lets that happen first, then moves focus into the field.
   useEffect(() => {
     if (!renaming) {
       return;

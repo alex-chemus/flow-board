@@ -26,11 +26,6 @@ import {
 } from "@/components/ui/tooltip";
 import z from "zod";
 
-/**
- * Client-side check for the task comment field. The comment actions in
- * app/actions/comments.ts trim and re-check the text on the server, which stays the
- * boundary that can be trusted.
- */
 const commentFormSchema = z.object({
   text: z.string().trim().min(1, BLANK_COMMENT),
 });
@@ -65,7 +60,6 @@ export function TaskComments({
   const editing = editingId !== null;
   const submitLabel = editing ? "Сохранить" : "Добавить";
 
-  // Back to add mode with an empty field. Clears the field error as well.
   function leaveEdit() {
     setEditingId(null);
     reset({ text: "" });
@@ -119,7 +113,6 @@ export function TaskComments({
             {...register("text")}
             onKeyDown={(event) => {
               if (event.key === "Escape" && editing) {
-                // Leave edit mode only; the view stays open.
                 event.preventDefault();
                 event.stopPropagation();
                 leaveEdit();

@@ -93,7 +93,6 @@ export function TaskViewDialog({
     });
   }
 
-  // A dismiss must not close the view while a warning is open over it.
   const warningOpen = confirming || commentToDelete !== null;
 
   return (
@@ -111,7 +110,6 @@ export function TaskViewDialog({
           showCloseButton={false}
           className="sm:max-w-3xl flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0"
         >
-          {/* The scroll lives inside the rounded popup so the scrollbar never leaves its corners. */}
           <div
             data-testid="task-view-scroll"
             className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-6"

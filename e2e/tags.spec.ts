@@ -40,7 +40,6 @@ async function createTask(
   await expect(page.getByTestId("task-form")).toHaveCount(0);
 }
 
-// Picks a hue on the right side of the wheel (about 90 degrees) for one tag in the open editor.
 async function recolorTag(page: Page, tagTitle: string) {
   const chip = page
     .getByTestId("task-tags")
@@ -53,9 +52,7 @@ async function recolorTag(page: Page, tagTitle: string) {
   if (!box) {
     throw new Error("hue wheel has no box");
   }
-  // The ring is centered at 64px from the wheel center, so a click there lands on it.
   await page.mouse.click(box.x + box.width * 0.9, box.y + box.height / 2);
-  // Clicking the title closes the wheel without closing the dialog.
   await page.getByTestId("task-title").click();
 }
 
@@ -148,7 +145,6 @@ test("cancel stores neither a new tag nor a tag color", async ({
   await page.getByTestId("task-cancel").click();
   await expect(page.getByTestId("task-form")).toHaveCount(0);
 
-  // The cancelled title was not stored, so it is offered again as a new tag.
   await todo.getByTestId("task-add").click();
   await page.getByTestId("tag-input").fill("Новый");
   await expect(page.getByTestId("tag-option-new")).toBeVisible();
@@ -307,7 +303,6 @@ test("tags wrap onto at most two rows and the rest collapse into an ellipsis", a
   const line = taskCard.getByTestId("task-card-tags");
   const chip = await taskCard.getByTestId("task-tag").first().boundingBox();
   const lineBox = await line.boundingBox();
-  // Two chip rows plus the one 4px gap between them.
   expect(lineBox!.height).toBeLessThanOrEqual(2 * chip!.height + 4 + 1);
   await expect(taskCard.getByTestId("task-tags-more")).toBeVisible();
 });

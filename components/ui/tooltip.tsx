@@ -24,8 +24,6 @@ function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
   return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
 }
 
-// reverseColors swaps the popup and arrow colors: the background takes the foreground color
-// and the text takes the background color.
 function TooltipContent({
   className,
   side = "top",

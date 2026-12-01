@@ -190,7 +190,6 @@ test("board author adds a comment and a tall view scrolls as one region", async 
   }));
   expect(layout).toEqual({ overflowY: "auto", scrolls: true });
 
-  // The popup clips its rounded corners; the scrollbar must stay inside its box.
   const bounds = await view.evaluate((popup) => {
     const scrollBox = popup.querySelector('[data-testid="task-view-scroll"]');
     const outer = popup.getBoundingClientRect();

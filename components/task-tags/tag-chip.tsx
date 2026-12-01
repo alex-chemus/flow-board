@@ -4,9 +4,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 
 export type ChipTag = { id: number; title: string; color: string };
 
-// Every chip shows its full title in a tooltip. The title is cut with truncate inside the chip
-// when the chip is narrower than its container. titleTooltip is off only where every full
-// title is already listed, such as the overflow tooltip of the card.
 export function TagChip({
   tag,
   className,

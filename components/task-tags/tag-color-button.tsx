@@ -4,8 +4,6 @@ import { Popover } from "@base-ui/react/popover";
 import { PaintBucketIcon } from "lucide-react";
 import { HueWheel } from "@/components/task-tags/hue-wheel";
 
-// Opens the hue wheel for one tag. Clicks inside the wheel never reach the surrounding
-// chip or list row, because the wheel is rendered inside a span that stops click events.
 export function TagColorButton({
   color,
   onColorChange,

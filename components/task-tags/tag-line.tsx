@@ -10,11 +10,8 @@ import {
 } from "@/components/ui/tooltip";
 import { CircleQuestionMarkIcon } from "lucide-react";
 
-// Tags wrap onto at most this many lines inside the card.
 const TAG_ROWS = 2;
 
-// Chips under the assignee, wrapped onto at most TAG_ROWS lines. When some chips do not fit,
-// a trailing "…" shows every tag of the task, each in its color, in a tooltip.
 export function TagLine({ tags }: { tags: ChipTag[] }) {
   const ref = useRef<HTMLDivElement>(null);
   const [overflowing, setOverflowing] = useState(false);
@@ -29,8 +26,6 @@ export function TagLine({ tags }: { tags: ChipTag[] }) {
       if (!firstChip) {
         return;
       }
-      // Cap the height at TAG_ROWS chip rows. Chips in later rows are clipped by overflow-hidden.
-      // The style is set directly so the height does not depend on a React render.
       const rowGap = parseFloat(getComputedStyle(element).rowGap) || 0;
       element.style.maxHeight = `${TAG_ROWS * firstChip.offsetHeight + (TAG_ROWS - 1) * rowGap}px`;
       setOverflowing(element.scrollHeight > element.clientHeight + 1);

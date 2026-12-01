@@ -26,8 +26,6 @@ async function dragCard(page: Page, from: Locator, to: Locator) {
   await page.mouse.move(toBox.x + toBox.width / 2, toBox.y + toBox.height / 2, { steps: 25 });
   await page.mouse.up();
   await saved;
-  // The card already sits in its new place; wait for dnd-kit to finish the drop
-  // animation and remove the drag feedback and placeholder before asserting.
   await expect(
     page.locator("[data-dnd-dragging], [data-dnd-dropping], [data-dnd-placeholder]"),
   ).toHaveCount(0);

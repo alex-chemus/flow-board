@@ -7,8 +7,6 @@ import { TagColorButton } from "@/components/task-tags/tag-color-button";
 import { randomTagColor, tagChipStyle, type TagEditorValue } from "@/lib/tags";
 import type { BoardTag } from "@/lib/board-access";
 
-// Keys: "id:<tag.id>" for a tag already on the board, "draft:<title>" for a tag added in
-// this form, and "new:<title>" for the option that would add a new title.
 function keyOfTag(tag: BoardTag): string {
   return `id:${tag.id}`;
 }
@@ -21,7 +19,6 @@ function titleOfKey(key: string): string {
   return key.slice(key.indexOf(":") + 1);
 }
 
-// Keys from the combobox become the new form state. Drafts keep their color across renders.
 function applyKeys(value: TagEditorValue, keys: string[]): TagEditorValue {
   const selectedIds = keys
     .filter((key) => key.startsWith("id:"))
@@ -92,7 +89,6 @@ export function TagEditor({
     });
   }
 
-  // Exact title match first, so Enter picks the existing tag. Case-sensitive, trimmed.
   const trimmed = query.trim();
   const exactCatalog = catalog.find((tag) => tag.title === trimmed);
   const exactDraft = value.drafts.find((item) => item.title === trimmed);

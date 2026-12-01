@@ -10,7 +10,6 @@ import { ACTION_FAILED_MESSAGE } from "@/lib/action-error";
 import { BLANK_TITLE, DUPLICATE_TITLE, NO_ACCESS } from "@/lib/constants/messages";
 import type { ActionError } from "@/lib/interfaces/action-error";
 import { POSTGRES_INTEGER_MAX } from "@/lib/constants/postgres";
-import { log } from "@/lib/utils";
 
 const TITLE_CONSTRAINT = "state_board_title";
 
@@ -57,41 +56,15 @@ function reject(
   reason: AddBoardStateReason,
   error: string,
 ): AddBoardStateResult {
-  log("DECISION", "addBoardState", { userId, boardId, reason, result: "rejected" });
-  log("ERROR", "addBoardState", { userId, boardId, reason });
-  log("EXIT", "addBoardState", { userId, boardId, reason, result: "rejected" });
   return { error, reason };
 }
 
-// [ANCHOR:addBoardState]
-/**
- * CONTRACT: addBoardState
- * PURPOSE: Add one state to a board the caller authored.
- * PRECONDITIONS: The caller is authenticated. boardId is a number. The title is untrusted.
- *          The board may or may not exist.
- * POSTCONDITIONS: Calls boardAccessCheck first. Returns «Нет доступа» and writes nothing
- *          when that check is false, when board.author is not the caller, or when the
- *          caller is DELETED_USER_ID. A title empty after trimming returns «Введите название»
- *          and writes nothing. A trimmed title that already exists on that board returns
- *          «Состояние с таким названием уже есть» and writes nothing. Otherwise inserts one
- *          row with the trimmed title and an integer value one greater than the highest
- *          value on that board, or 1 when there are none. On success calls
- *          revalidatePath("/", "layout").
- * INVARIANTS: A board_x_user row is never enough to insert. The stored title has no
- *          surrounding whitespace. The stored value is unique on that board. Existing
- *          states are not updated.
- * SIDE_EFFECTS: One insert, or no writes. Revalidates the layout only after the insert
- *          commits.
- * FORBIDDEN_CHANGES: Do not treat membership as permission to add a state. Do not weaken
- *          boardAccessCheck. Do not assign value outside this transaction.
- */
 export async function addBoardState(
   boardId: number,
   rawTitle: string,
 ): Promise<AddBoardStateResult> {
   const session = await requireUser();
   const userId = session.userId;
-  log("ENTRY", "addBoardState", { userId, boardId });
 
   const allowed = await boardAccessCheck(userId, boardId);
   if (!allowed) {
@@ -167,7 +140,6 @@ export async function addBoardState(
     if (isTitleUniqueViolation(error)) {
       return reject(userId, boardId, "duplicate_title", DUPLICATE_TITLE);
     }
-    log("ERROR", "addBoardState", { userId, boardId, reason: "insert_failed" });
     throw error;
   }
 
@@ -182,22 +154,7 @@ export async function addBoardState(
   }
 
   revalidatePath("/", "layout");
-  log("DECISION", "addBoardState", {
-    userId,
-    boardId,
-    stateId: outcome.stateId,
-    reason: "inserted",
-    result: "inserted",
-  });
-  log("EXIT", "addBoardState", {
-    userId,
-    boardId,
-    stateId: outcome.stateId,
-    reason: "inserted",
-    result: "success",
-  });
 }
-// [/ANCHOR:addBoardState]
 
 export type ReorderBoardStatesReason = "no_access" | "not_author" | "stale_columns";
 
@@ -211,9 +168,6 @@ function rejectReorder(
   reason: ReorderBoardStatesReason,
   error: string,
 ): ReorderBoardStatesResult {
-  log("DECISION", "reorderBoardStates", { userId, boardId, reason, result: "rejected" });
-  log("ERROR", "reorderBoardStates", { userId, boardId, reason });
-  log("EXIT", "reorderBoardStates", { userId, boardId, reason, result: "rejected" });
   return { error, reason };
 }
 
@@ -243,34 +197,12 @@ function isSameIdSet(current: number[], submitted: number[]): boolean {
   return remaining.size === 0;
 }
 
-// [ANCHOR:reorderBoardStates]
-/**
- * CONTRACT: reorderBoardStates
- * PURPOSE: Replace the column order of a board the caller authored.
- * PRECONDITIONS: The caller is authenticated. boardId is a number. The ordered ids are untrusted.
- *          The board may or may not exist.
- * POSTCONDITIONS: Calls boardAccessCheck first. Returns «Нет доступа» and writes nothing
- *          when that check is false, when board.author is not the caller, or when the
- *          caller is DELETED_USER_ID. Returns the failure alert and writes nothing when the
- *          ids are not exactly the current set of states on that board (a duplicate, a missing
- *          id, or an id from another board). Otherwise, in one transaction, sets value to 1..n
- *          in the submitted order. On success calls revalidatePath("/", "layout").
- * INVARIANTS: A board_x_user row is never enough to reorder. The write is one statement.
- *          That statement first sets value to -id, then assigns 1..n. A direct assignment
- *          collides because state_board_value is checked row by row. Titles are not changed.
- *          States are not inserted or deleted. addBoardState still appends after the new maximum.
- * SIDE_EFFECTS: One update of existing rows, or no writes. Revalidates the layout only after
- *          the update commits.
- * FORBIDDEN_CHANGES: Do not treat membership as permission to reorder. Do not weaken
- *          boardAccessCheck. Do not update value outside this transaction or in more than one statement.
- */
 export async function reorderBoardStates(
   boardId: number,
   orderedIds: number[],
 ): Promise<ReorderBoardStatesResult> {
   const session = await requireUser();
   const userId = session.userId;
-  log("ENTRY", "reorderBoardStates", { userId, boardId });
 
   const allowed = await boardAccessCheck(userId, boardId);
   if (!allowed) {
@@ -346,7 +278,6 @@ export async function reorderBoardStates(
       return { kind: "reordered" };
     });
   } catch (error) {
-    log("ERROR", "reorderBoardStates", { userId, boardId, reason: "update_failed" });
     throw error;
   }
 
@@ -361,7 +292,4 @@ export async function reorderBoardStates(
   }
 
   revalidatePath("/", "layout");
-  log("DECISION", "reorderBoardStates", { userId, boardId, reason: "reordered", result: "reordered" });
-  log("EXIT", "reorderBoardStates", { userId, boardId, reason: "reordered", result: "success" });
 }
-// [/ANCHOR:reorderBoardStates]

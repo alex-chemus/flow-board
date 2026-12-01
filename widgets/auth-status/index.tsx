@@ -2,12 +2,6 @@ import Link from "next/link";
 import { getCurrentUserProfile } from "@/lib/dal";
 import { logout } from "@/app/actions/auth";
 
-/**
- * Display-only auth status for the shared layout (login/register links, or a logout
- * control). This is NOT an authorization check — per Next.js's authentication guide,
- * auth checks belong close to the data/action they protect (the sessionCheck anchor in
- * lib/dal.ts), not in a shared layout.
- */
 export default async function AuthStatus() {
   const profile = await getCurrentUserProfile();
 

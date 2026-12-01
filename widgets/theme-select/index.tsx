@@ -84,10 +84,6 @@ export default function ThemeSelect() {
   const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const hydrated = theme !== null;
 
-  // The inline script in the root layout paints the theme before hydration.
-  // A storage event from another tab can land after that script and before
-  // this component subscribes, so the event is missed. Applying the snapshot
-  // here covers that gap and any later store update.
   useLayoutEffect(() => {
     if (theme !== null) applyTheme(theme);
   }, [theme]);

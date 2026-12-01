@@ -126,12 +126,6 @@ export function TaskBoard({
   boardId: number;
   states: BoardColumnWithTasks[];
 }) {
-  // The drop animation starts right after dragend, so the new order must be in
-  // the DOM before it runs. onDragEnd calls event.suspend() to hold the animation,
-  // flushSync commits the new order synchronously, and resume() lets the animation
-  // land on the card's new place. Do not set this state with useOptimistic: its
-  // revert cancels the animation and leaves data-dnd-dragging in the DOM.
-  // A new states prop replaces the pending order during render.
   const [pending, setPending] = useState<BoardColumnWithTasks[] | null>(null);
   const [renderedStates, setRenderedStates] = useState(states);
   const [alertError, setAlertError] = useState<string | null>(null);

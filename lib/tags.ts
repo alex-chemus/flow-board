@@ -27,7 +27,6 @@ export function isTagColor(value: unknown): value is string {
   return typeof value === "string" && hueOf(value) !== null;
 }
 
-// The form's tag state. Nothing here is saved until the form submits.
 export type TagEditorValue = {
   selectedIds: number[];
   drafts: { title: string; color: string }[];
@@ -38,7 +37,6 @@ export function emptyTagEditorValue(selectedIds: number[]): TagEditorValue {
   return { selectedIds, drafts: [], colorUpdates: {} };
 }
 
-// Builds the server draft. A color change is sent only when it differs from the stored color.
 export function toTagDraft(catalog: { id: number; color: string }[], value: TagEditorValue): TagDraft {
   const stored = new Map(catalog.map((item) => [item.id, item.color]));
   const colorUpdates = Object.entries(value.colorUpdates)

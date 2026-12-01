@@ -4,13 +4,11 @@ import { useRef } from "react";
 import { hueOf, tagColor } from "@/lib/tags";
 
 const SIZE = 160;
-// The marker is a 16px dot centered on RADIUS, so the pickable ring is RADIUS ± 8.
 const RADIUS = 64;
 const RING_HALF_WIDTH = 8;
 const RING_INNER = RADIUS - RING_HALF_WIDTH;
 const RING_OUTER = RADIUS + RING_HALF_WIDTH;
 
-// Offset of the pointer from the wheel center, in pixels.
 function offsetFromCenter(element: HTMLElement, clientX: number, clientY: number): { x: number; y: number } {
   const rect = element.getBoundingClientRect();
   return {
@@ -19,7 +17,6 @@ function offsetFromCenter(element: HTMLElement, clientX: number, clientY: number
   };
 }
 
-// Hue is the clockwise angle from the top, which is where conic-gradient starts.
 function hueFromOffset({ x, y }: { x: number; y: number }): number {
   const angle = (Math.atan2(x, -y) * 180) / Math.PI;
   return Math.round((angle + 360) % 360) % 360;
@@ -56,7 +53,6 @@ export function HueWheel({ color, onChange }: { color: string; onChange: (color:
       className="relative cursor-crosshair touch-none"
       style={{ width: SIZE, height: SIZE }}
       onPointerDown={(event) => {
-        // Presses outside the ring do nothing; the hole and the corners are not pickable.
         if (!ref.current) {
           return;
         }
@@ -68,7 +64,6 @@ export function HueWheel({ color, onChange }: { color: string; onChange: (color:
         pick(event.clientX, event.clientY);
       }}
       onPointerMove={(event) => {
-        // While dragging, the marker follows the angle even if the pointer leaves the ring.
         if (event.currentTarget.hasPointerCapture(event.pointerId)) {
           pick(event.clientX, event.clientY);
         }
@@ -84,7 +79,6 @@ export function HueWheel({ color, onChange }: { color: string; onChange: (color:
         }
       }}
     >
-      {/* Round color ring: its outer edge is the outer edge of the pickable band. */}
       <div
         aria-hidden
         className="pointer-events-none absolute rounded-full"
@@ -93,7 +87,6 @@ export function HueWheel({ color, onChange }: { color: string; onChange: (color:
           background: "conic-gradient(red, yellow, lime, cyan, blue, magenta, red)",
         }}
       />
-      {/* Center disk in the popup background color; it covers the inner hole of the ring. */}
       <div
         aria-hidden
         className="pointer-events-none absolute rounded-full bg-white dark:bg-zinc-950"
