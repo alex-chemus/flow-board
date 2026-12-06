@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { CollisionPriority } from "@dnd-kit/abstract";
 import { useDroppable } from "@dnd-kit/react";
 import type { BoardColumnWithTasks } from "@/lib/board-access";
 import { TruncatedText } from "@/components/truncated-text";
@@ -13,7 +14,10 @@ export function TaskColumn({
   boardId: number;
   column: BoardColumnWithTasks;
 }) {
-  const { ref } = useDroppable({ id: column.id });
+  const { ref } = useDroppable({
+    id: `column-${column.id}`,
+    collisionPriority: CollisionPriority.Low,
+  });
 
   return (
     <section

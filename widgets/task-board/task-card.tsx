@@ -23,9 +23,9 @@ export function TaskCard({
   index: number;
 }) {
   const { ref } = useSortable({
-    id: task.id,
+    id: `task-${task.id}`,
     index,
-    group: columnId,
+    group: `column-${columnId}`,
     type: "task",
   });
 

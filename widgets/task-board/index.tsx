@@ -1,24 +1,37 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type ComponentProps } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type ComponentProps,
+} from "react";
 import { flushSync } from "react-dom";
-import { DragDropProvider } from "@dnd-kit/react";
+import { DragDropProvider, useDragDropMonitor } from "@dnd-kit/react";
 import { isSortable } from "@dnd-kit/react/sortable";
 import { PointerActivationConstraints, PointerSensor } from "@dnd-kit/dom";
 import { moveTasks, type TaskColumnOrder } from "@/app/actions/tasks";
 import type { BoardColumnWithTasks } from "@/lib/board-access";
-import { ACTION_FAILED_MESSAGE, rethrowNavigationError } from "@/lib/action-error";
+import {
+  ACTION_FAILED_MESSAGE,
+  rethrowNavigationError,
+} from "@/lib/action-error";
 import { ActionAlert } from "@/components/ui/alert";
 import { TaskColumn } from "@/widgets/task-board/task-column";
 
 const dragSensors = [
   PointerSensor.configure({
-    activationConstraints: [new PointerActivationConstraints.Distance({ value: 8 })],
+    activationConstraints: [
+      new PointerActivationConstraints.Distance({ value: 8 }),
+    ],
   }),
 ];
 
 function clipDraggingCard(dragged: { current: HTMLElement | null }) {
-  const board = document.querySelector<HTMLElement>('[data-testid="board-columns"]');
+  const board = document.querySelector<HTMLElement>(
+    '[data-testid="board-columns"]',
+  );
   const card = document.querySelector<HTMLElement>("[data-dnd-dragging]");
   if (!board || !card) {
     return;
@@ -31,7 +44,9 @@ function clipDraggingCard(dragged: { current: HTMLElement | null }) {
   const bottom = Math.max(0, item.bottom - bounds.bottom);
   const left = Math.max(0, bounds.left - item.left);
   card.style.clipPath =
-    top || right || bottom || left ? `inset(${top}px ${right}px ${bottom}px ${left}px)` : "";
+    top || right || bottom || left
+      ? `inset(${top}px ${right}px ${bottom}px ${left}px)`
+      : "";
 }
 
 function clearDraggingClip(dragged: { current: HTMLElement | null }) {
@@ -45,7 +60,9 @@ function insertAt(
   groupId: number,
   index: number,
 ): BoardColumnWithTasks[] {
-  const sourceColumn = columns.find((column) => column.tasks.some((task) => task.id === sourceId));
+  const sourceColumn = columns.find((column) =>
+    column.tasks.some((task) => task.id === sourceId),
+  );
   const task = sourceColumn?.tasks.find((item) => item.id === sourceId);
   if (!sourceColumn || !task) {
     return columns;
@@ -59,7 +76,9 @@ function insertAt(
     const tasks = [...sourceColumn.tasks];
     const [item] = tasks.splice(from, 1);
     tasks.splice(index, 0, item);
-    return columns.map((column) => (column.id === groupId ? { ...column, tasks } : column));
+    return columns.map((column) =>
+      column.id === groupId ? { ...column, tasks } : column,
+    );
   }
 
   const without = columns.map((column) => ({
@@ -76,7 +95,25 @@ function insertAt(
   });
 }
 
-type DropEvent = Parameters<NonNullable<ComponentProps<typeof DragDropProvider>["onDragEnd"]>>[0];
+type DropEvent = Parameters<
+  NonNullable<ComponentProps<typeof DragDropProvider>["onDragEnd"]>
+>[0];
+
+function taskIdFromDragId(id: string | number): number | null {
+  if (typeof id !== "string" || !id.startsWith("task-")) {
+    return null;
+  }
+  const value = Number(id.slice("task-".length));
+  return Number.isInteger(value) ? value : null;
+}
+
+function columnIdFromDragId(id: string | number | undefined): number | null {
+  if (typeof id !== "string" || !id.startsWith("column-")) {
+    return null;
+  }
+  const value = Number(id.slice("column-".length));
+  return Number.isInteger(value) ? value : null;
+}
 
 function nextColumnsForDrop(
   event: DropEvent,
@@ -87,36 +124,68 @@ function nextColumnsForDrop(
   if (!source || !isSortable(source)) {
     return null;
   }
-  const sourceId = Number(source.id);
-  if (!Number.isInteger(sourceId)) {
+  const sourceId = taskIdFromDragId(source.id);
+  if (sourceId == null) {
     return null;
   }
-  let groupId = Number(source.group);
+  let groupId = columnIdFromDragId(source.group);
   let index = source.index;
-  if (target && !isSortable(target)) {
-    const columnId = Number(target.id);
+  if (target && isSortable(target) && target.id !== source.id) {
+    const targetGroup = columnIdFromDragId(target.group);
+    const column = columns.find((item) => item.id === targetGroup);
+    if (column && targetGroup !== groupId) {
+      const pointerY = event.operation.position.current.y;
+      const centerY = target.shape?.center.y;
+      const below =
+        centerY != null && Math.round(pointerY) > Math.round(centerY);
+      groupId = column.id;
+      index = Math.min(target.index + (below ? 1 : 0), column.tasks.length);
+    }
+  } else if (target && !isSortable(target)) {
+    const columnId = columnIdFromDragId(target.id);
     const column = columns.find((item) => item.id === columnId);
     if (column) {
       groupId = column.id;
       index = column.tasks.length;
     }
   }
-  if (!Number.isInteger(groupId)) {
+  if (groupId == null) {
     return null;
   }
   return insertAt(columns, sourceId, groupId, index);
 }
 
-function sameOrder(left: BoardColumnWithTasks[], right: BoardColumnWithTasks[]): boolean {
+function sameOrder(
+  left: BoardColumnWithTasks[],
+  right: BoardColumnWithTasks[],
+): boolean {
   return left.every((column, columnIndex) => {
     const other = right[columnIndex];
     return (
       other != null &&
       column.id === other.id &&
       column.tasks.length === other.tasks.length &&
-      column.tasks.every((task, taskIndex) => task.id === other.tasks[taskIndex]?.id)
+      column.tasks.every(
+        (task, taskIndex) => task.id === other.tasks[taskIndex]?.id,
+      )
     );
   });
+}
+
+function BlockCrossColumnOptimisticMove() {
+  useDragDropMonitor({
+    onDragOver(event) {
+      const { source, target } = event.operation;
+      if (
+        isSortable(source) &&
+        isSortable(target) &&
+        source.group !== target.group
+      ) {
+        event.preventDefault();
+      }
+    },
+  });
+  return null;
 }
 
 export function TaskBoard({
@@ -216,6 +285,7 @@ export function TaskBoard({
           }
         }}
       >
+        <BlockCrossColumnOptimisticMove />
         <div
           data-testid="board-columns"
           className="flex min-h-0 min-w-0 flex-1 overflow-x-auto"
