@@ -111,6 +111,12 @@ test("author creates, edits, moves, and deletes tasks", async ({ page }, info) =
   await expect(page).toHaveURL(`/boards/${boardId}`);
   await expect(column(page, "Сделать").getByTestId("task-card")).toHaveCount(0);
 
+  await dragCard(page, column(page, "Готово").getByTestId("task-card"), column(page, "Сделать"));
+  await expect(column(page, "Сделать").getByTestId("task-card")).toContainText("Вторая");
+  await expect(column(page, "Готово").getByTestId("task-card")).toHaveCount(0);
+  await page.reload();
+  await expect(column(page, "Сделать").getByTestId("task-card")).toContainText("Вторая");
+
   await page.goto(`/boards/${boardId}/tasks/2147483646`);
   await expect(page.getByTestId("forbidden-page")).toBeVisible();
   await expect(page.getByTestId("board-header")).toHaveCount(0);
